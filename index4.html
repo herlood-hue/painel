@@ -136,7 +136,7 @@ tbody tr.hidden-row{display:none}
 .site-sh{background:rgba(249,115,22,.15);color:var(--sh)}.site-ml{background:rgba(250,204,21,.12);color:var(--ml)}.site-az{background:rgba(96,165,250,.12);color:var(--az)}.site-ev{background:rgba(74,222,128,.12);color:var(--ev)}.site-ns{background:rgba(139,92,246,.14);color:var(--ns)}
 .num-cell{font-family:var(--mono);font-size:.71rem;text-align:right;white-space:nowrap}
 .num-pos{color:var(--green)}.num-neg{color:var(--red)}
-.id-cell{font-family:var(--mono);font-size:.67rem;color:var(--text2);max-width:105px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;transition:background .15s,color .15s;border-radius:4px}
+.id-cell{font-family:var(--mono);font-size:.67rem;color:var(--text2);max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;transition:background .15s,color .15s;border-radius:4px}
 .id-cell:hover{color:var(--accent)}
 .id-cell.copied{background:rgba(52,199,138,.18);color:var(--green)!important;text-overflow:clip}
 .nome-cell{font-size:.73rem;color:var(--text2);max-width:170px;white-space:normal;line-height:1.4}
@@ -1112,7 +1112,7 @@ document.addEventListener('DOMContentLoaded', () => {
       tr.innerHTML=`
         <td style="padding:0 .3rem;text-align:center"><span class="drag-handle" title="Arrastar para reordenar">⠿</span></td>
         <td><span class="site-badge ${siteCls}">${dupIcon}${d.site}</span></td>
-        <td class="id-cell" title="${d.id}" data-copyid="${d.id}">${d.id}</td>
+        <td class="id-cell" title="${d.id}${d.orderNumber!=null&&d.site==='NS' ? ' - #'+d.orderNumber : ''}" data-copyid="${d.id}">${d.id}${d.orderNumber!=null&&d.site==='NS' ? ' - #'+d.orderNumber : ''}</td>
         <td class="num-cell editable" data-field="prod" contenteditable="false">${fmt(d.prod)}</td>
         <td class="num-cell editable" data-field="frete" contenteditable="false">${fmt(d.frete)}</td>
         <td class="num-cell editable" data-field="total" contenteditable="false">${fmt(d.total)}</td>
@@ -2253,6 +2253,8 @@ document.addEventListener('DOMContentLoaded', () => {
           if(o.commissionPct!=null&&Number.isFinite(Number(o.commissionPct))){existingRow.commPct=Number(o.commissionPct);financialsUpdated=true;}
           if(o.net!=null&&Number.isFinite(Number(o.net))){existingRow.liq=Number(o.net);financialsUpdated=true;}
           if(o.productSubtotal!=null&&Number.isFinite(Number(o.productSubtotal))){existingRow.prod=Number(o.productSubtotal);financialsUpdated=true;}
+          if(site==='NS'&&o.buyerShippingRevenue!=null&&Number.isFinite(Number(o.buyerShippingRevenue))){existingRow.frete=Number(o.buyerShippingRevenue);existingRow.total=Number(existingRow.prod||0)+existingRow.frete;financialsUpdated=true;}
+          if(site==='NS'&&o.orderNumber!=null&&String(existingRow.orderNumber??'')!==String(o.orderNumber)){existingRow.orderNumber=o.orderNumber;financialsUpdated=true;}
         }
         if(imagesAdded||financialsUpdated||(['SH','ML','NS'].includes(site)&&existingRow&&items.some(it=>String(it.imageUrl||'').trim()))){enriched++;}
         else duplicates.push(site+' #'+externalId+' (já importado; sem novos dados)');
@@ -2279,7 +2281,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const apiCommission=o.commission!=null&&Number.isFinite(Number(o.commission))?Number(o.commission):null;
       const apiCommissionPct=o.commissionPct!=null&&Number.isFinite(Number(o.commissionPct))?Number(o.commissionPct):null;
       const apiNet=o.net!=null&&Number.isFinite(Number(o.net))?Number(o.net):null;
-      prepared.push({site:site,id:site==='ML'?'#'+externalId:externalId,prod:apiProductSubtotal,frete:0,total:apiProductSubtotal,nome:names.join('\n'),status:'PAGO',cod:site,sku:skuDisplay,comm:apiCommission,commPct:apiCommissionPct,liq:apiNet,_apiImported:true,_apiItems:items,_rawSkus:rawSkus});
+      const apiBuyerShipping=site==='NS'&&o.buyerShippingRevenue!=null&&Number.isFinite(Number(o.buyerShippingRevenue))?Number(o.buyerShippingRevenue):0;
+      prepared.push({site:site,id:site==='ML'?'#'+externalId:externalId,orderNumber:site==='NS'?(o.orderNumber??null):null,prod:apiProductSubtotal,frete:apiBuyerShipping,total:apiProductSubtotal+apiBuyerShipping,nome:names.join('\n'),status:'PAGO',cod:site,sku:skuDisplay,comm:apiCommission,commPct:apiCommissionPct,liq:apiNet,_apiImported:true,_apiItems:items,_rawSkus:rawSkus});
       existing.add(idKey);
     });
     if(!prepared.length&&!enriched){modal.querySelector('#apiOrdersFeedback').textContent='Nenhum pedido novo ou imagem pendente para atualizar. '+duplicates.join(' · ');return;}
@@ -2336,7 +2339,9 @@ document.addEventListener('DOMContentLoaded', () => {
           (o.commission!=null&&existingRow.comm==null)||
           (o.commissionPct!=null&&existingRow.commPct==null)||
           (o.net!=null&&existingRow.liq==null)||
-          (o.productSubtotal!=null&&existingRow.prod==null)
+          (o.productSubtotal!=null&&existingRow.prod==null)||
+          (site==='NS'&&o.buyerShippingRevenue!=null&&(existingRow.frete==null||Number(existingRow.frete)!==Number(o.buyerShippingRevenue)))||
+          (site==='NS'&&o.orderNumber!=null&&String(existingRow.orderNumber??'')!==String(o.orderNumber))
         );
         const hasMissingImage=duplicate&&['SH','ML','NS'].includes(site)&&items.some((it,index)=>String(it.imageUrl||'').trim()&&!String(existingRow?._rawSkus?.[index]?.imageUrl||'').trim());
         const canEnrich=hasMissingImage||hasMissingFinancial;

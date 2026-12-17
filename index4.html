@@ -346,10 +346,10 @@ tr:hover .del-btn{opacity:.7}
   <div class="sidebar-section">
     <div class="section-label">🚀 Caixa Universal</div>
     <div class="universal-box" id="universalBox">
-      <input type="file" id="universalFileInput" accept=".csv,.xlsx,.xls" multiple>
+      <input type="file" id="universalFileInput" accept=".csv,.xlsx,.xls,.txt" multiple>
       <div class="universal-box-icon">📥</div>
       <div class="universal-box-title">Jogar todos os arquivos aqui</div>
-      <div class="universal-box-sub">Detecta automaticamente<br>Shopee · ML · Amazon · Estante</div>
+      <div class="universal-box-sub">Detecta automaticamente<br>Shopee · ML · Amazon (.txt do Seller Central ou UpSeller) · Estante</div>
     </div>
     <div class="universal-log" id="universalLog"></div>
     <div style="margin-top:10px">
@@ -394,7 +394,7 @@ tr:hover .del-btn{opacity:.7}
           <span class="mkt-link"><a href="https://app.upseller.com/pt/order/to-ship" target="_blank">Export_Order ↗</a></span>
         </div>
         <div class="mkt-actions">
-          <label class="upload-mkt-btn">+ Arquivo<input type="file" id="amazonFileInput" accept=".csv,.xlsx,.xls" multiple></label>
+          <label class="upload-mkt-btn">+ Arquivo<input type="file" id="amazonFileInput" accept=".csv,.xlsx,.xls,.txt" multiple></label>
           <button class="copy-mkt-btn" data-plat="AZ">Copiar</button>
           <button class="clear-mkt-btn" data-plat="AZ" title="Limpar Amazon">✕</button>
         </div>
@@ -516,7 +516,7 @@ tr:hover .del-btn{opacity:.7}
         <div class="decl-ctrl-actions">
           <label class="decl-upload-btn" id="declAzLabel">
             📂 Planilha
-            <input type="file" id="declAzInput" accept=".csv,.xlsx,.xls">
+            <input type="file" id="declAzInput" accept=".csv,.xlsx,.xls,.txt">
           </label>
           <button class="decl-use-rows-btn decl-use-az" id="declAzUseRowsBtn" disabled title="Usar pedidos já carregados na aba Pedidos">
             ↑ Usar carregados
@@ -573,7 +573,7 @@ tr:hover .del-btn{opacity:.7}
         <div class="decl-ctrl-actions">
           <label class="decl-upload-btn" id="etiqAzLabel">
             📂 Planilha
-            <input type="file" id="etiqAzInput" accept=".csv,.xlsx,.xls">
+            <input type="file" id="etiqAzInput" accept=".csv,.xlsx,.xls,.txt">
           </label>
           <button class="decl-use-rows-btn decl-use-az" id="etiqAzUseRowsBtn" disabled
             title="Usar pedidos já carregados na aba Pedidos">
@@ -1175,12 +1175,103 @@ document.addEventListener('DOMContentLoaded', () => {
     return {shopee:'shopee',mercadolivre:'mercadolivre',amazon:'amazon',estante:'estante'}[winner[0]]||null;
   }
 
+  // ── RELATÓRIO NATIVO DA AMAZON ──
+  // Seller Central → Relatórios de pedidos → "Pedidos não enviados" (.txt, separado por tabulação).
+  // Lido direto como texto (sem XLSX) para preservar zeros à esquerda do CEP e números longos.
+  // Usa só o necessário para pedidos, etiquetas e declarações: CPF, telefone e e-mail são ignorados.
+  function amazonNativeDecode(bytes){
+    let text;
+    try{text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);}
+    catch(e){text=new TextDecoder('windows-1252').decode(bytes);}
+    return text.replace(/^\uFEFF/,'');
+  }
+  function amazonNativeParse(buf){
+    const bytes=buf instanceof Uint8Array?buf:new Uint8Array(buf);
+    const first=new TextDecoder('windows-1252').decode(bytes.slice(0,8000)).split(/\r?\n/)[0]||'';
+    const probe=first.replace(/^\u00EF\u00BB\u00BF/,'').split('\t').map(h=>h.trim().toLowerCase());
+    if(!(probe.includes('order-id')&&probe.includes('recipient-name')&&probe.includes('ship-postal-code'))) return null;
+    const lines=amazonNativeDecode(bytes).split(/\r?\n/).filter(l=>l.trim());
+    const header=lines[0].split('\t').map(h=>h.trim().toLowerCase());
+    const get=(c,n)=>{const i=header.indexOf(n);return i>=0?String(c[i]??'').trim():'';};
+    const num=v=>{const n=Number(String(v).replace(',','.'));return Number.isFinite(n)?n:0;};
+    const plain=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+    const items=[];
+    for(let k=1;k<lines.length;k++){
+      const c=lines[k].split('\t'); const id=get(c,'order-id'); if(!id) continue;
+      const bairro=get(c,'ship-county');
+      let compl=get(c,'ship-address-2');
+      // O endereço 2 costuma vir como "complemento + bairro": tira o bairro repetido do fim.
+      if(bairro&&plain(compl).endsWith(plain(bairro))) compl=compl.slice(0,compl.length-bairro.length).trim();
+      const digits=get(c,'ship-postal-code').replace(/\D/g,'');
+      const qty=Math.max(1,parseInt(get(c,'quantity-purchased'),10)||1);
+      items.push({
+        id, sku:get(c,'sku'), nome:get(c,'product-name'), qty,
+        itemPrice:num(get(c,'item-price')), shipPrice:num(get(c,'shipping-price')),
+        destNome:get(c,'recipient-name'),
+        rua:[get(c,'ship-address-1'),compl,get(c,'ship-address-3')].filter(Boolean).join(' - '),
+        bairro, cidade:get(c,'ship-city'), uf:get(c,'ship-state'),
+        cep:digits.length===8?digits.slice(0,5)+'-'+digits.slice(5):digits,
+      });
+    }
+    return items;
+  }
+  // Planilha equivalente (mesmos cabeçalhos que etiquetas e declarações já reconhecem).
+  function amazonNativeWorkbook(items){
+    const aoa=[['Nº de Pedido da Plataforma','Nome do Anúncio','SKU','Qtd. do Produto','Preço de Produto','Frete do Comprador','Nome do Destinatário','Endereço do Destinatário','Bairro','Cidade','Estado','CEP']];
+    items.forEach(it=>aoa.push([it.id,it.nome,it.sku,String(it.qty),it.itemPrice.toFixed(2),it.shipPrice.toFixed(2),it.destNome,it.rua,it.bairro,it.cidade,it.uf,it.cep]));
+    const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'Pedidos'); return wb;
+  }
+  // Um registro por pedido (itens do mesmo pedido agrupados), no mesmo formato das linhas AZ.
+  function amazonNativeRows(items){
+    const byId=new Map();
+    items.forEach(it=>{if(!byId.has(it.id))byId.set(it.id,[]);byId.get(it.id).push(it);});
+    return [...byId.entries()].map(([id,lines])=>{
+      const f=lines[0];
+      const prod=lines.reduce((s,l)=>s+l.itemPrice,0),frete=lines.reduce((s,l)=>s+l.shipPrice,0),total=prod+frete;
+      const rawSkus=lines.map(l=>({raw:l.sku||'S/ SKU',isVar:false,q:l.qty,qty:l.qty,imageUrl:''}));
+      const sku=buildSkuDisp(rawSkus.map(item=>resolveRawItem(item)+' (x'+item.q+')'),rawSkus);
+      return {site:'AZ',id,prod,frete,total,nome:lines.map(l=>l.qty>1?l.qty+' × '+l.nome:l.nome).join('\n'),status:'PAGO',cod:'AZ',sku,
+        comm:total*0.15,commPct:15,liq:total*0.85,qty:lines.reduce((s,l)=>s+l.qty,0),
+        destNome:f.destNome,destEnd:f.rua,destBairro:f.bairro,destCidade:f.cidade,destUF:f.uf,destCEP:f.cep,
+        _rawSkus:rawSkus,_amazonReport:true};
+    });
+  }
+  // Pedidos já carregados (ex.: vindos da API, sem endereço) recebem o endereço; os novos são adicionados.
+  function addAmazonNativeRows(rows){
+    let enriched=0,already=0;const fresh=[];
+    rows.forEach(r=>{
+      const ex=allRows.find(x=>x.site==='AZ'&&String(x.id).replace(/^#/,'').toLowerCase()===String(r.id).toLowerCase());
+      if(!ex){fresh.push(r);return;}
+      if(docHasAddress(ex)){already++;return;}
+      Object.assign(ex,{destNome:r.destNome,destEnd:r.destEnd,destBairro:r.destBairro,destCidade:r.destCidade,destUF:r.destUF,destCEP:r.destCEP});
+      enriched++;
+    });
+    if(fresh.length) addRows(fresh); else if(enriched){renderAll();autoSave();}
+    if(enriched) toast('✓ Endereço completado em '+enriched+' pedido(s) da Amazon já carregado(s)');
+    if(!fresh.length&&!enriched) toast('Relatório da Amazon: todos os '+already+' pedido(s) já estavam carregados');
+    return {added:fresh.length,enriched,already};
+  }
+  // Lê um arquivo como planilha; se for o relatório nativo da Amazon, devolve a planilha equivalente.
+  function readWorkbookAuto(buf){
+    const native=amazonNativeParse(buf);
+    if(native) return {wb:amazonNativeWorkbook(native),native};
+    return {wb:XLSX.read(buf instanceof Uint8Array?buf:new Uint8Array(buf),{type:'array'}),native:null};
+  }
+
   function handleAutoFiles(files) {
     const log=document.getElementById('universalLog');
     Array.from(files).forEach(file=>{
       const reader=new FileReader();
       reader.onload=e=>{
         try {
+          const native=amazonNativeParse(e.target.result);
+          if(native){
+            if(!native.length){appendAutoLog(log,file.name,'AZ','Amazon (relatório) — 0 pedidos');toast(`⚠ Nenhum pedido em ${file.name}`,3000);return;}
+            window._rawWorkbooks.AZ=amazonNativeWorkbook(native);
+            const r=addAmazonNativeRows(amazonNativeRows(native));
+            appendAutoLog(log,file.name,'AZ',`Amazon (relatório) — ${r.added} novo(s), ${r.enriched} com endereço completado`);
+            return;
+          }
           const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array'});
           const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1});
           const plat=identificarMarketplace(rows);
@@ -1212,6 +1303,13 @@ document.addEventListener('DOMContentLoaded', () => {
       const reader=new FileReader();
       reader.onload=e=>{
         try{
+          const native=platform==='amazon'?amazonNativeParse(e.target.result):null;
+          if(native){
+            if(!native.length){toast(`⚠ Nenhum pedido em ${file.name}`,3000);return;}
+            window._rawWorkbooks.AZ=amazonNativeWorkbook(native);
+            addAmazonNativeRows(amazonNativeRows(native));
+            return;
+          }
           const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array'});
           if(platform==='amazon')  window._rawWorkbooks.AZ=wb;
           if(platform==='estante') window._rawWorkbooks.EV=wb;
@@ -1642,7 +1740,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   async function handleDeclFromFile(file,plataforma){
     const side=plataforma==='AZ'?'Az':'Ev'; declStatusSide(side,'Processando '+file.name+'...','');
-    try{const buf=await file.arrayBuffer();const wb=XLSX.read(new Uint8Array(buf),{type:'array'});const{data,keys}=processWorkbookDecl(wb);const orders=dataToOrders(data,keys);const count=await showPdf(orders,plataforma);declStatusSide(side,'\u2713 '+count+' declaracoes geradas.','ok');toast('\u2713 '+count+' declaracoes ('+(plataforma==='AZ'?'Amazon':'EV')+')!');}
+    try{const buf=await file.arrayBuffer();const wb=plataforma==='AZ'?readWorkbookAuto(buf).wb:XLSX.read(new Uint8Array(buf),{type:'array'});const{data,keys}=processWorkbookDecl(wb);const orders=dataToOrders(data,keys);const count=await showPdf(orders,plataforma);declStatusSide(side,'\u2713 '+count+' declaracoes geradas.','ok');toast('\u2713 '+count+' declaracoes ('+(plataforma==='AZ'?'Amazon':'EV')+')!');}
     catch(err){declStatusSide(side,'\u26a0 '+err.message,'err');console.error(err);}
   }
   async function handleDeclFromRows(plataforma){
@@ -1890,7 +1988,7 @@ document.addEventListener('DOMContentLoaded', () => {
     btn.disabled=true;
     try {
       const buf=await file.arrayBuffer();
-      const wb=XLSX.read(new Uint8Array(buf),{type:'array'});
+      const wb=platform==='AZ'?readWorkbookAuto(buf).wb:XLSX.read(new Uint8Array(buf),{type:'array'});
       const recs=etiqParseSheet(wb);
       if(!recs.length) throw new Error('Nenhum destinatário encontrado.');
       if(platform==='AZ') window._etiqAzRecords=recs; else window._etiqEvRecords=recs;

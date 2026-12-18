@@ -317,6 +317,20 @@ tr:hover .del-btn{opacity:.7}
 .decl-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6rem;color:#aaa}
 .decl-empty-icon{font-size:2.5rem;opacity:.35}
 .decl-empty-text{font-size:.8rem}
+/* ── ETIQUETAS SHOPEE (ZPL térmico → impressão 10×15) ── */
+.sh-etiq-bar{flex-shrink:0;width:100%;background:var(--bg2);border-bottom:2px solid var(--border);padding:.55rem 1rem;display:flex;flex-direction:column;gap:.4rem}
+.sh-etiq-bar .decl-ctrl-title{color:var(--sh)}
+.decl-gen-sh{background:var(--sh);color:#1f0a00}.decl-gen-sh:hover:not(:disabled){background:#ea6a0c}
+.sh-etiq-link{font-size:.72rem;font-weight:600;color:var(--sh);text-decoration:none;white-space:nowrap}
+.sh-etiq-link:hover{text-decoration:underline}
+.sh-etiq-pick{font-size:.72rem;color:var(--text2)}
+.sh-etiq-pick summary{cursor:pointer;font-weight:600}
+.sh-etiq-list{display:flex;flex-wrap:wrap;gap:.25rem .8rem;max-height:7.5rem;overflow:auto;padding:.35rem 0}
+.sh-etiq-list label{display:flex;align-items:center;gap:.3rem;font-family:monospace;font-size:.72rem;white-space:nowrap}
+.sh-etiq-results{display:flex;flex-wrap:wrap;gap:.5rem;max-height:11rem;overflow:auto}
+.sh-etiq-res{display:flex;align-items:center;gap:.45rem;font-size:.7rem;padding:.25rem .45rem;border:1px solid var(--border);border-radius:6px;background:var(--bg3)}
+.sh-etiq-res.ok{border-color:var(--green2)}.sh-etiq-res.err{border-color:var(--red2);color:var(--red)}
+.sh-etiq-res img{height:84px;width:auto;background:#fff;border:1px solid var(--border);image-rendering:pixelated}
 </style>
 </head>
 <body class="light">
@@ -605,6 +619,21 @@ tr:hover .del-btn{opacity:.7}
         </div>
         <span class="decl-status" id="etiqEvInfo">Selecione a planilha ou use os pedidos carregados.</span>
       </div>
+    </div>
+    <div class="sh-etiq-bar" id="shEtiqBar">
+      <div class="decl-ctrl-title">🟠 Shopee — etiqueta térmica 10×15</div>
+      <div class="decl-ctrl-actions">
+        <button class="decl-gen-btn decl-gen-sh" id="shEtiqGerarBtn" disabled>▶ Gerar etiquetas Shopee</button>
+        <button class="decl-dl-btn" id="shEtiqImprimirBtn" style="background:var(--accent);color:#fff">🖨 Imprimir</button>
+        <a class="sh-etiq-link" href="https://seller.shopee.com.br/portal/sale/order?type=toship" target="_blank" rel="noopener noreferrer">Emitir NF na Shopee ↗</a>
+      </div>
+      <details class="sh-etiq-pick" id="shEtiqPick">
+        <summary>Pedidos Shopee carregados: <span id="shEtiqCount">0</span> · selecionados: <span id="shEtiqSelCount">0</span></summary>
+        <label style="display:inline-flex;gap:.3rem;align-items:center;margin-top:.3rem"><input type="checkbox" id="shEtiqAll" checked> Selecionar todos</label>
+        <div class="sh-etiq-list" id="shEtiqList"></div>
+      </details>
+      <span class="decl-status" id="shEtiqInfo">A Shopee só gera a etiqueta depois que o envio é organizado na Central do Vendedor.</span>
+      <div class="sh-etiq-results" id="shEtiqResults"></div>
     </div>
     <div class="decl-pdf-area">
       <div class="decl-pdf-col" id="etiqWrapAz">
@@ -1952,6 +1981,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const azCnt=document.getElementById('etiqAzRowsCount'),evCnt=document.getElementById('etiqEvRowsCount');
     azBtn.disabled=azN===0&&!azWb; evBtn.disabled=evN===0&&!evWb;
     azCnt.textContent=azN>0?'('+azN+')':''; evCnt.textContent=evN>0?'('+evN+')':'';
+    shEtiqRefreshList();
   }
 
   function etiqStatusSide(side,msg,type){
@@ -2482,6 +2512,217 @@ document.addEventListener('DOMContentLoaded', () => {
     }catch(err){feedback.textContent='Falha ao sincronizar central diária: '+String(err.message||err);body.innerHTML='<tr><td colspan="9" style="padding:20px;text-align:center">Não foi possível atualizar os pedidos.</td></tr>';}
   }
   document.getElementById('apiOrdersOpen')?.addEventListener('click',()=>{apiEnsureModal();document.getElementById('apiOrdersModal').style.display='flex';apiFetchOrders();});
+
+  // ── ETIQUETAS SHOPEE ─────────────────────────────────────────────────────
+  // O backend devolve o ZPL térmico da Shopee (uma imagem ~DG com a etiqueta
+  // inteira, inclusive códigos de barras e DANFE simplificada). Aqui a imagem
+  // é desenhada num canvas e impressa em 10×15 cm. Nada é gravado: tudo fica
+  // em memória até a página ser fechada.
+  var ShopeeZpl=(function(){
+    const HEX='0123456789ABCDEFabcdef';
+    function rleCount(ch){
+      const c=ch.charCodeAt(0);
+      if(c>=71&&c<=89)return c-70;          // G..Y = 1..19
+      if(c>=103&&c<=122)return (c-102)*20;  // g..z = 20..400
+      return 0;
+    }
+    function decodeAsciiHex(data,bytesPerRow,totalBytes){
+      const rowChars=bytesPerRow*2,rows=[];let row='',prev=null,count=0;
+      const pushRow=r=>{rows.push(r);prev=r;row='';};
+      for(const ch of data){
+        if(ch<=' ')continue;
+        const n=rleCount(ch);
+        if(n){count+=n;continue;}
+        if(ch===','){pushRow(row.padEnd(rowChars,'0'));count=0;continue;}
+        if(ch==='!'){pushRow(row.padEnd(rowChars,'F'));count=0;continue;}
+        if(ch===':'){pushRow(row.length?row.padEnd(rowChars,'0'):(prev??'0'.repeat(rowChars)));count=0;continue;}
+        if(HEX.indexOf(ch)<0)continue;
+        row+=ch.repeat(count||1);count=0;
+        while(row.length>=rowChars){const r=row.slice(0,rowChars);row=row.slice(rowChars);rows.push(r);prev=r;}
+      }
+      if(row.length)pushRow(row.padEnd(rowChars,'0'));
+      const nRows=Math.max(rows.length,Math.ceil((totalBytes||0)/bytesPerRow));
+      const out=new Uint8Array(nRows*bytesPerRow);
+      rows.forEach((r,i)=>{for(let j=0;j<bytesPerRow;j++)out[i*bytesPerRow+j]=parseInt(r.substr(j*2,2),16)||0;});
+      return out;
+    }
+    function b64Bytes(b64){const bin=atob(b64.replace(/\s+/g,''));const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u;}
+    async function inflate(bytes){
+      if(typeof DecompressionStream!=='function')throw new Error('navegador sem suporte a imagem compactada (atualize o Chrome)');
+      const ds=new DecompressionStream('deflate');
+      const buf=await new Response(new Blob([bytes]).stream().pipeThrough(ds)).arrayBuffer();
+      return new Uint8Array(buf);
+    }
+    async function decodeGraphic(data,bytesPerRow,totalBytes){
+      if(!(bytesPerRow>0))throw new Error('largura da imagem inválida no ZPL');
+      const d=data.trim();
+      const m=/^:(Z64|B64):([^:]*)/.exec(d);
+      let bytes;
+      if(m){bytes=b64Bytes(m[2]);if(m[1]==='Z64')bytes=await inflate(bytes);}
+      else bytes=decodeAsciiHex(d,bytesPerRow,totalBytes);
+      const height=Math.floor(bytes.length/bytesPerRow);
+      if(!height)throw new Error('imagem vazia no ZPL');
+      return {bytes,bytesPerRow,width:bytesPerRow*8,height};
+    }
+    function normName(n){n=String(n||'').trim().toUpperCase();if(!/^[A-Z]:/.test(n))n='R:'+n;if(!/\.[A-Z]{3}$/.test(n))n+='.GRF';return n;}
+    // Comandos ZPL na ordem: prefixo (^ ou ~), código de 2 letras e os dados até o próximo prefixo.
+    function* commands(zpl){
+      const re=/[\^~]([A-Za-z@][A-Za-z0-9@])/g;let m,last=null;
+      while((m=re.exec(zpl))){
+        if(last)yield {cmd:last.cmd,args:zpl.slice(last.start,m.index)};
+        last={cmd:(m[0][0]+m[1]).toUpperCase(),start:re.lastIndex};
+      }
+      if(last)yield {cmd:last.cmd,args:zpl.slice(last.start)};
+    }
+    function split(args,n){const parts=[];let rest=args;for(let i=0;i<n-1;i++){const k=rest.indexOf(',');if(k<0)break;parts.push(rest.slice(0,k));rest=rest.slice(k+1);}parts.push(rest);return parts;}
+    // Devolve um canvas por etiqueta (cada bloco ^XA…^XZ que desenha uma imagem).
+    async function render(zpl){
+      const graphics={},labels=[];let cur=null,fo={x:0,y:0};
+      for(const {cmd,args} of commands(String(zpl||''))){
+        if(cmd==='~DG'){
+          const [name,total,bpr,data]=split(args,4);
+          graphics[normName(name)]=await decodeGraphic(data||'',parseInt(bpr,10),parseInt(total,10));
+        }else if(cmd==='^XA'){cur={draws:[],pw:0,ll:0};fo={x:0,y:0};}
+        else if(!cur)continue;
+        else if(cmd==='^FO'||cmd==='^FT'){const [x,y]=split(args,3);fo={x:parseInt(x,10)||0,y:parseInt(y,10)||0};}
+        else if(cmd==='^PW')cur.pw=parseInt(args,10)||0;
+        else if(cmd==='^LL')cur.ll=parseInt(args,10)||0;
+        else if(cmd==='^XG'){
+          const [name,mx,my]=split(args,3);const g=graphics[normName(name)];
+          if(!g)throw new Error('imagem '+name+' não encontrada no ZPL');
+          cur.draws.push({g,x:fo.x,y:fo.y,mx:Math.max(1,parseInt(mx,10)||1),my:Math.max(1,parseInt(my,10)||1)});
+        }else if(cmd==='^GF'){
+          const [, , total, bpr, data]=split(args,5);
+          const g=await decodeGraphic(data||'',parseInt(bpr,10),parseInt(total,10));
+          cur.draws.push({g,x:fo.x,y:fo.y,mx:1,my:1});
+        }else if(cmd==='^XZ'){
+          if(cur.draws.length)labels.push(paint(cur));
+          cur=null;
+        }
+      }
+      return labels;
+    }
+    function paint(label){
+      let w=label.pw||0,h=label.ll||0;
+      for(const d of label.draws){w=Math.max(w,d.x+d.g.width*d.mx);h=Math.max(h,d.y+d.g.height*d.my);}
+      const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+      const ctx=cv.getContext('2d');const img=ctx.createImageData(w,h);const px=img.data;
+      px.fill(255);
+      for(const {g,x,y,mx,my} of label.draws){
+        for(let r=0;r<g.height;r++)for(let b=0;b<g.bytesPerRow;b++){
+          const byte=g.bytes[r*g.bytesPerRow+b];if(!byte)continue;
+          for(let bit=0;bit<8;bit++){
+            if(!(byte&(0x80>>bit)))continue;
+            const gx=b*8+bit;
+            for(let dy=0;dy<my;dy++)for(let dx=0;dx<mx;dx++){
+              const X=x+gx*mx+dx,Y=y+r*my+dy;if(X>=w||Y>=h)continue;
+              const i=(Y*w+X)*4;px[i]=px[i+1]=px[i+2]=0;
+            }
+          }
+        }
+      }
+      ctx.putImageData(img,0,0);
+      return cv;
+    }
+    return {render,decodeAsciiHex};
+  })();
+  window.ShopeeZpl=ShopeeZpl;
+
+  var SH_ORDER_RE=/^[A-Za-z0-9]{6,32}$/;
+  var shEtiqUnchecked=new Set();
+  var shEtiqImages=[];
+  function shOrderSn(r){return String(r.id||'').replace(/^#/,'').trim().toUpperCase();}
+  function shEtiqOrders(){
+    const seen=new Set(),out=[];
+    allRows.forEach(r=>{if(r.site!=='SH')return;const sn=shOrderSn(r);if(!SH_ORDER_RE.test(sn)||seen.has(sn))return;seen.add(sn);out.push(sn);});
+    return out;
+  }
+  function shEtiqStatus(msg,type){const el=document.getElementById('shEtiqInfo');if(!el)return;el.textContent=msg;el.className='decl-status'+(type?' '+type:'');}
+  function shEtiqSelected(){return [...document.querySelectorAll('#shEtiqList .sh-etiq-chk:checked')].map(c=>c.value);}
+  function shEtiqUpdateSel(){
+    const sel=shEtiqSelected(),all=document.querySelectorAll('#shEtiqList .sh-etiq-chk').length;
+    document.getElementById('shEtiqSelCount').textContent=sel.length;
+    document.getElementById('shEtiqAll').checked=all>0&&sel.length===all;
+    document.getElementById('shEtiqGerarBtn').disabled=sel.length===0||!!shEtiqGerar.busy;
+  }
+  function shEtiqRefreshList(){
+    const list=document.getElementById('shEtiqList');if(!list||!shEtiqUnchecked)return;
+    const orders=shEtiqOrders();
+    document.getElementById('shEtiqCount').textContent=orders.length;
+    list.innerHTML=orders.map(sn=>'<label><input type="checkbox" class="sh-etiq-chk" value="'+apiEsc(sn)+'"'+(shEtiqUnchecked.has(sn)?'':' checked')+'> '+apiEsc(sn)+'</label>').join('')||'<span style="opacity:.7">Nenhum pedido Shopee carregado na aba Pedidos.</span>';
+    shEtiqUpdateSel();
+  }
+  document.getElementById('shEtiqList').addEventListener('change',e=>{
+    const c=e.target.closest('.sh-etiq-chk');if(!c)return;
+    if(c.checked)shEtiqUnchecked.delete(c.value);else shEtiqUnchecked.add(c.value);
+    shEtiqUpdateSel();
+  });
+  document.getElementById('shEtiqAll').addEventListener('change',e=>{
+    document.querySelectorAll('#shEtiqList .sh-etiq-chk').forEach(c=>{c.checked=e.target.checked;if(c.checked)shEtiqUnchecked.delete(c.value);else shEtiqUnchecked.add(c.value);});
+    shEtiqUpdateSel();
+  });
+
+  async function shEtiqFetch(orderSns){
+    const res=await fetch(API_PROXY+'/orders/shopee/labels',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({orderSns})});
+    if(res.status===401||res.status===403){const e=new Error('Entre no Integrador (admin) e tente de novo.');e.login=true;throw e;}
+    let data=null;try{data=await res.json();}catch(_){}
+    if(!res.ok||!data||!data.success)throw new Error((data&&data.error)||('Falha do servidor ('+res.status+')'));
+    return data.results||[];
+  }
+  async function shEtiqGerar(){
+    const sel=shEtiqSelected();if(!sel.length||shEtiqGerar.busy)return;
+    shEtiqGerar.busy=true;
+    const btn=document.getElementById('shEtiqGerarBtn'),prn=document.getElementById('shEtiqImprimirBtn'),box=document.getElementById('shEtiqResults');
+    btn.disabled=true;prn.style.display='none';box.innerHTML='';shEtiqImages=[];
+    const items=[];let okN=0,errN=0;
+    try{
+      for(let i=0;i<sel.length;i+=50){
+        const chunk=sel.slice(i,i+50);
+        shEtiqStatus('Pedindo etiquetas à Shopee… ('+Math.min(i+50,sel.length)+'/'+sel.length+')');
+        const results=await shEtiqFetch(chunk);
+        for(const r of results){
+          if(r.ok&&r.zpl){
+            try{
+              const canvases=await ShopeeZpl.render(r.zpl);
+              if(!canvases.length)throw new Error('ZPL sem imagem de etiqueta');
+              const urls=canvases.map(cv=>cv.toDataURL('image/png'));
+              urls.forEach(url=>shEtiqImages.push({orderSn:r.orderSn,url}));
+              items.push({sn:r.orderSn,ok:true,url:urls[0]});okN++;
+            }catch(err){items.push({sn:r.orderSn,ok:false,msg:'Não consegui ler a etiqueta: '+(err.message||err)});errN++;}
+          }else{items.push({sn:r.orderSn,ok:false,msg:r.error||'Falha ao gerar etiqueta'});errN++;}
+        }
+      }
+      shEtiqStatus(okN+' etiqueta(s) pronta(s)'+(errN?' · '+errN+' com problema (veja abaixo)':''),okN&&!errN?'ok':(okN?'':'err'));
+      if(okN)toast('✓ '+okN+' etiqueta(s) Shopee pronta(s)');
+    }catch(err){
+      shEtiqStatus((okN?okN+' pronta(s) · ':'')+String(err.message||err),'err');
+      if(err.login)apiOpenLogin();
+    }finally{
+      shEtiqGerar.busy=false;
+      box.innerHTML=items.map(it=>it.ok
+        ?'<div class="sh-etiq-res ok"><img src="'+it.url+'" alt=""><span>✓ '+apiEsc(it.sn)+'</span></div>'
+        :'<div class="sh-etiq-res err"><span>✗ <b>'+apiEsc(it.sn)+'</b> — '+apiEsc(it.msg)+'</span></div>').join('');
+      prn.style.display=shEtiqImages.length?'inline-block':'none';
+      shEtiqUpdateSel();
+    }
+  }
+  function shEtiqImprimir(){
+    if(!shEtiqImages.length)return;
+    document.getElementById('shEtiqPrintFrame')?.remove();
+    const fr=document.createElement('iframe');fr.id='shEtiqPrintFrame';
+    fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+    document.body.appendChild(fr);
+    const pages=shEtiqImages.map(im=>'<div class="pg"><img src="'+im.url+'" alt=""></div>').join('');
+    const doc=fr.contentDocument;
+    doc.open();
+    doc.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Etiquetas Shopee</title><style>@page{size:100mm 150mm;margin:0}html,body{margin:0;padding:0;background:#fff}.pg{width:100mm;height:150mm;overflow:hidden;page-break-after:always;break-after:page;display:flex;align-items:center;justify-content:center}.pg:last-child{page-break-after:auto;break-after:auto}.pg img{width:100mm;height:150mm;object-fit:contain;image-rendering:pixelated;image-rendering:crisp-edges}</style></head><body>'+pages+'</body></html>');
+    doc.close();
+    const imgs=[...doc.images];
+    Promise.all(imgs.map(i=>i.complete?null:new Promise(r=>{i.onload=i.onerror=r;}))).then(()=>{fr.contentWindow.focus();fr.contentWindow.print();});
+  }
+  document.getElementById('shEtiqGerarBtn').addEventListener('click',shEtiqGerar);
+  document.getElementById('shEtiqImprimirBtn').addEventListener('click',shEtiqImprimir);
+  shEtiqRefreshList();
 
   // ── AUTO-LOAD ao iniciar ──────────────────────────────────────────────────
   autoLoad();

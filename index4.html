@@ -327,10 +327,11 @@ tr:hover .del-btn{opacity:.7}
 .sh-etiq-pick summary{cursor:pointer;font-weight:600}
 .sh-etiq-list{display:flex;flex-wrap:wrap;gap:.25rem .8rem;max-height:7.5rem;overflow:auto;padding:.35rem 0}
 .sh-etiq-list label{display:flex;align-items:center;gap:.3rem;font-family:monospace;font-size:.72rem;white-space:nowrap}
-.sh-etiq-results{display:flex;flex-wrap:wrap;gap:.5rem;max-height:11rem;overflow:auto}
+#tab-etiq-shml{overflow:auto}
+.sh-etiq-results{display:flex;flex-wrap:wrap;gap:.5rem;align-content:flex-start}
 .sh-etiq-res{display:flex;align-items:center;gap:.45rem;font-size:.7rem;padding:.25rem .45rem;border:1px solid var(--border);border-radius:6px;background:var(--bg3)}
 .sh-etiq-res.ok{border-color:var(--green2)}.sh-etiq-res.err{border-color:var(--red2);color:var(--red)}
-.sh-etiq-res img{height:84px;width:auto;background:#fff;border:1px solid var(--border);image-rendering:pixelated}
+.sh-etiq-res img{height:150px;width:auto;background:#fff;border:1px solid var(--border);image-rendering:pixelated}
 </style>
 </head>
 <body class="light">
@@ -447,8 +448,8 @@ tr:hover .del-btn{opacity:.7}
   </div>
   <div class="restore-banner" id="restoreBanner">
     <span id="restoreMsg">💾 Sessão anterior encontrada</span>
-    <button class="restore-btn yes" onclick="restoreAutoSave()">Restaurar</button>
-    <button class="restore-btn no" onclick="dismissRestore()">Descartar</button>
+    <button class="restore-btn yes" onclick="dismissRestore()">OK</button>
+    <button class="restore-btn no" onclick="discardRestored()">Começar do zero</button>
   </div>
 
   <!-- ── NAVEGAÇÃO DE ABAS ── -->
@@ -456,6 +457,7 @@ tr:hover .del-btn{opacity:.7}
     <button class="tab-btn active" data-tab="pedidos">📦 Pedidos</button>
     <button class="tab-btn" data-tab="declaracoes">📄 Declarações</button>
     <button class="tab-btn" data-tab="etiquetas">🏷️ Etiquetas</button>
+    <button class="tab-btn" data-tab="etiq-shml">🏷️ Etiquetas SH · ML</button>
   </div>
 
   <!-- ════ ABA PEDIDOS ════ -->
@@ -620,6 +622,21 @@ tr:hover .del-btn{opacity:.7}
         <span class="decl-status" id="etiqEvInfo">Selecione a planilha ou use os pedidos carregados.</span>
       </div>
     </div>
+    <div class="decl-pdf-area">
+      <div class="decl-pdf-col" id="etiqWrapAz">
+        <div class="decl-empty"><div class="decl-empty-icon">🏷️</div><div class="decl-empty-text">Amazon — aguardando</div></div>
+        <iframe id="etiqViewerAz" style="display:none"></iframe>
+      </div>
+      <div class="decl-pdf-divider"></div>
+      <div class="decl-pdf-col" id="etiqWrapEv">
+        <div class="decl-empty"><div class="decl-empty-icon">🏷️</div><div class="decl-empty-text">Estante Virtual — aguardando</div></div>
+        <iframe id="etiqViewerEv" style="display:none"></iframe>
+      </div>
+    </div>
+  </div> <!-- /tab-etiquetas -->
+
+<!-- ════ ABA ETIQUETAS SH · ML ════ -->
+  <div class="tab-panel" id="tab-etiq-shml">
     <div class="sh-etiq-bar" id="shEtiqBar">
       <div class="decl-ctrl-title">🟠 Shopee — etiqueta térmica 10×15</div>
       <div class="decl-ctrl-actions">
@@ -635,18 +652,11 @@ tr:hover .del-btn{opacity:.7}
       <span class="decl-status" id="shEtiqInfo">A Shopee só gera a etiqueta depois que o envio é organizado na Central do Vendedor.</span>
       <div class="sh-etiq-results" id="shEtiqResults"></div>
     </div>
-    <div class="decl-pdf-area">
-      <div class="decl-pdf-col" id="etiqWrapAz">
-        <div class="decl-empty"><div class="decl-empty-icon">🏷️</div><div class="decl-empty-text">Amazon — aguardando</div></div>
-        <iframe id="etiqViewerAz" style="display:none"></iframe>
-      </div>
-      <div class="decl-pdf-divider"></div>
-      <div class="decl-pdf-col" id="etiqWrapEv">
-        <div class="decl-empty"><div class="decl-empty-icon">🏷️</div><div class="decl-empty-text">Estante Virtual — aguardando</div></div>
-        <iframe id="etiqViewerEv" style="display:none"></iframe>
-      </div>
+    <div class="sh-etiq-bar ml-etiq-bar">
+      <div class="decl-ctrl-title" style="color:var(--ml)">🟡 Mercado Livre — etiqueta 10×15</div>
+      <span class="decl-status">Em preparação: primeiro vamos testar a etiqueta do Mercado Envios com um pedido real.</span>
     </div>
-  </div> <!-- /tab-etiquetas -->
+  </div> <!-- /tab-etiq-shml -->
 
 </div><!-- /main -->
 </div><!-- /app -->
@@ -814,10 +824,12 @@ document.addEventListener('DOMContentLoaded', () => {
       if (age > AUTOSAVE_TTL_MS) { localStorage.removeItem(AUTOSAVE_KEY); return; }
       const horas = Math.floor(age / 3600000), mins = Math.floor((age % 3600000) / 60000);
       const ageStr = horas > 0 ? `${horas}h ${mins}min atrás` : `${mins}min atrás`;
-      document.getElementById('restoreMsg').textContent = `💾 ${data.rows.length} pedidos salvos automaticamente (${ageStr}) — restaurar?`;
+      // Restaura sozinho: assim uma importação nova se soma à sessão salva em vez de sobrescrevê-la.
+      allRows = data.rows;
+      showDupPanel(detectDuplicates(allRows)); renderAll();
+      document.getElementById('restoreMsg').textContent = `💾 ${data.rows.length} pedidos da sessão anterior restaurados (salvos ${ageStr}). Novas importações se somam a eles.`;
       document.getElementById('restoreBanner').style.display = 'flex';
-      window._pendingRestore = data.rows;
-    } catch(e) {}
+    } catch(e) { console.error('Falha ao restaurar a sessão salva:', e); }
   }
   window.restoreAutoSave = function() {
     if (!window._pendingRestore) return;
@@ -826,7 +838,11 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('restoreBanner').style.display = 'none';
     toast(`✓ ${allRows.length} pedidos restaurados`);
   };
-  window.dismissRestore = function() { localStorage.removeItem(AUTOSAVE_KEY); document.getElementById('restoreBanner').style.display = 'none'; };
+  window.dismissRestore = function() { document.getElementById('restoreBanner').style.display = 'none'; };
+  window.discardRestored = function() {
+    document.getElementById('restoreBanner').style.display = 'none';
+    document.getElementById('clearBtn').click();
+  };
 
   const toast = (msg, dur=2200) => { const el=document.getElementById('toast'); el.textContent=msg; el.classList.add('show'); setTimeout(()=>el.classList.remove('show'), dur); };
 

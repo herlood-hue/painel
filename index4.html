@@ -369,7 +369,7 @@ tr:hover .del-btn{opacity:.7}
     <div class="universal-log" id="universalLog"></div>
     <div style="margin-top:10px">
       <button type="button" id="apiOrdersOpen" class="upload-btn" style="width:100%;cursor:pointer;background:var(--accent);color:#fff;border:0">📥 Buscar e importar pedidos</button>
-      <div id="apiOrdersStatus" class="sku-status" style="margin-top:6px">Shopee · Mercado Livre · Nuvemshop</div>
+      <div id="apiOrdersStatus" class="sku-status" style="margin-top:6px">Shopee · Mercado Livre · Nuvemshop · Amazon</div>
     </div>
   </div>
 
@@ -747,6 +747,10 @@ document.addEventListener('DOMContentLoaded', () => {
   let skuMap = new Map(), allRows = [], activeFilter = 'ALL', searchQuery = '', sortCol = -1, sortDir = 1;
 
   const fmt = v => { if (v===''||v==null) return ''; const n=typeof v==='string'?parseFloat(v.replace(',','.')):Number(v); return isNaN(n)?String(v):n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); };
+  // Escapa qualquer valor vindo de pedidos (API ou arquivo) antes de entrar em
+  // innerHTML/innerHTML de atributo — função única pro arquivo todo (antes
+  // só existia apiEsc, declarada mais abaixo e usada só na janela da API).
+  const esc = v => String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const parseMoney = v => {
     if (v === '' || v == null) return 0;
     if (typeof v === 'number') return v;
@@ -1111,7 +1115,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const panel=document.getElementById('dupPanel');
     if(!groups.length){panel.classList.remove('visible');return;}
     panel.classList.add('visible');
-    panel.innerHTML=`<strong>⚠ ${groups.length} duplicata(s):</strong> `+groups.slice(0,5).map(g=>`<span style="background:rgba(248,113,113,.12);padding:2px 6px;border-radius:4px;font-family:var(--mono);font-size:.65rem">[${g.type}] ${g.ids.join(' × ')}</span>`).join(' ')+(groups.length>5?`<span>…+${groups.length-5}</span>`:'');
+    panel.innerHTML=`<strong>⚠ ${groups.length} duplicata(s):</strong> `+groups.slice(0,5).map(g=>`<span style="background:rgba(248,113,113,.12);padding:2px 6px;border-radius:4px;font-family:var(--mono);font-size:.65rem">[${esc(g.type)}] ${g.ids.map(esc).join(' × ')}</span>`).join(' ')+(groups.length>5?`<span>…+${groups.length-5}</span>`:'');
   }
 
   function updateStats() {
@@ -1149,21 +1153,22 @@ document.addEventListener('DOMContentLoaded', () => {
       const dupIcon=d.isDup?`<span class="dup-icon" title="Possível duplicata">⚠</span>`:'';
       const siteCls={SH:'site-sh',ML:'site-ml',AZ:'site-az',EV:'site-ev',NS:'site-ns'}[d.site]||'';
       const liqVal=d.liq!=null?fmt(d.liq):''; const liqClass=d.liq!=null?(d.liq>=0?'num-pos':'num-neg'):'';
-      const nomeParts=d.nome.split('\n');
-      const nomeHtml=nomeParts.length>1?nomeParts.map((n,i)=>i<nomeParts.length-1?`${n}<span class="nome-sep">;</span>`:n).join(''):d.nome;
-      const skuLines=d.sku.split('\n'); let skuHtml='';
+      const nomeParts=d.nome.split('\n').map(esc);
+      const nomeHtml=nomeParts.length>1?nomeParts.map((n,i)=>i<nomeParts.length-1?`${n}<span class="nome-sep">;</span>`:n).join(''):nomeParts[0];
+      const skuLines=d.sku.split('\n').map(esc); let skuHtml='';
       if(skuLines.length>1&&skuLines[0].startsWith('COM ')) { skuHtml=`<span class="sku-count">${skuLines[0]}</span>`+skuLines.slice(1).join('<br>'); }
       else { skuHtml=skuLines.join('<br>'); }
+      const idEsc=esc(d.id), orderSuffix=d.orderNumber!=null&&d.site==='NS' ? ' - #'+esc(d.orderNumber) : '';
       tr.innerHTML=`
         <td style="padding:0 .3rem;text-align:center"><span class="drag-handle" title="Arrastar para reordenar">⠿</span></td>
-        <td><span class="site-badge ${siteCls}">${dupIcon}${d.site}</span></td>
-        <td class="id-cell" title="${d.id}${d.orderNumber!=null&&d.site==='NS' ? ' - #'+d.orderNumber : ''}" data-copyid="${d.id}">${d.id}${d.orderNumber!=null&&d.site==='NS' ? ' - #'+d.orderNumber : ''}</td>
+        <td><span class="site-badge ${siteCls}">${dupIcon}${esc(d.site)}</span></td>
+        <td class="id-cell" title="${idEsc}${orderSuffix}" data-copyid="${idEsc}">${idEsc}${orderSuffix}</td>
         <td class="num-cell editable" data-field="prod" contenteditable="false">${fmt(d.prod)}</td>
         <td class="num-cell editable" data-field="frete" contenteditable="false">${fmt(d.frete)}</td>
         <td class="num-cell editable" data-field="total" contenteditable="false">${fmt(d.total)}</td>
         <td class="nome-cell editable" data-field="nome" contenteditable="false">${nomeHtml}</td>
-        <td class="editable" style="font-size:.67rem;color:var(--text3);white-space:nowrap" data-field="status" contenteditable="false">${d.status}</td>
-        <td style="font-family:var(--mono);font-size:.67rem;color:var(--text3);white-space:nowrap">${d.cod}</td>
+        <td class="editable" style="font-size:.67rem;color:var(--text3);white-space:nowrap" data-field="status" contenteditable="false">${esc(d.status)}</td>
+        <td style="font-family:var(--mono);font-size:.67rem;color:var(--text3);white-space:nowrap">${esc(d.cod)}</td>
         <td class="sku-cell editable" data-field="sku" contenteditable="false">${skuHtml}</td>
         <td class="num-cell liq-cell ${liqClass} editable" data-field="liq" contenteditable="false">${liqVal}</td>
         <td class="num-cell comm-cell">${d.comm!=null?fmt(d.comm):''}</td>
@@ -1641,7 +1646,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const groupEl=document.createElement('li'); groupEl.className='pick-group';
         const shortId=group.id.length>20?group.id.substring(0,20)+'…':group.id;
         const multiTag=group.qtd>1?`<span class="pick-group-badge">${group.qtd} itens</span>`:'';
-        groupEl.innerHTML=`<div class="pick-group-header"><span class="pick-order-id">Pedido ${shortId}</span>${multiTag}</div>`;
+        groupEl.innerHTML=`<div class="pick-group-header"><span class="pick-order-id">Pedido ${esc(shortId)}</span>${multiTag}</div>`;
         group.itens.forEach(item=>{
           const hasLoc=item.loc&&item.loc!=='S/ SKU'&&item.loc!=='';
           const li=document.createElement('div'); li.className='pick-item';
@@ -2273,8 +2278,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const item = document.createElement('div');
             item.className = 'monitor-item' + (done ? ' done' : '');
             item.innerHTML = '<div class="monitor-check ' + (done ? 'done' : 'pending') + '">' + (done ? '\u2713' : '') + '</div>' +
-              '<span class="monitor-item-nome">' + it.nome + '</span>' +
-              (it.loc ? '<span style="font-size:.62rem;font-family:var(--mono);color:var(--accent)">' + it.loc + '</span>' : '');
+              '<span class="monitor-item-nome">' + esc(it.nome) + '</span>' +
+              (it.loc ? '<span style="font-size:.62rem;font-family:var(--mono);color:var(--accent)">' + esc(it.loc) + '</span>' : '');
             block.appendChild(item);
           });
         });
@@ -2296,10 +2301,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const groups = extractPickGroups(rows);
       html += '<div class="site"><div class="site-hdr"><span style="background:rgba(255,255,255,.07);color:' + colors[s] + ';padding:2px 5px;border-radius:4px;font-size:.62rem">' + s + '</span><span style="color:' + colors[s] + '">' + labels[s] + '</span><span style="margin-left:auto;font-size:.65rem;color:#4f617a">' + rows.length + ' pedidos</span></div>';
       groups.forEach(g => {
-        html += '<div class="group"><div class="group-hdr">Pedido ' + g.id + '</div>';
+        html += '<div class="group"><div class="group-hdr">Pedido ' + esc(g.id) + '</div>';
         g.itens.forEach(it => {
           const hasLoc = it.loc && it.loc !== 'S/ SKU' && it.loc !== '';
-          html += '<div class="item" onclick="this.classList.toggle(\'done\');this.querySelector(\'.check\').textContent=this.classList.contains(\'done\')?\'✓\':\'\'"><div class="check"></div><div style="flex:1"><div class="nome">' + it.nome + '</div>' + (hasLoc ? '<div class="loc">' + it.loc + '</div>' : '') + '</div></div>';
+          html += '<div class="item" onclick="this.classList.toggle(\'done\');this.querySelector(\'.check\').textContent=this.classList.contains(\'done\')?\'✓\':\'\'"><div class="check"></div><div style="flex:1"><div class="nome">' + esc(it.nome) + '</div>' + (hasLoc ? '<div class="loc">' + esc(it.loc) + '</div>' : '') + '</div></div>';
         });
         html += '</div>';
       });
@@ -2314,8 +2319,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ── PEDIDOS VIA API (somente prévia nesta etapa) ──
   const API_PROXY='/integrador';
+  // Canais que o painel já sabe importar. Um pedido de canal fora daqui (ex:
+  // EV, quando o receptor da Estante Virtual for ligado no backend) não pode
+  // virar "novo" elegível — fica desabilitado e com estado próprio, em vez de
+  // aparecer marcado e depois ser descartado em silêncio em apiImportSelected.
+  const API_IMPORT_SITES=['SH','ML','NS','AZ'];
   let apiPreviewOrders=[];
-  function apiEsc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
   function apiOpenLogin(){
     window.open(API_PROXY+'/login?next='+encodeURIComponent('/integrador/orders/preview'),'_blank','noopener');
   }
@@ -2366,7 +2375,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const prepared=[],duplicates=[];let enriched=0;
     selected.forEach(o=>{
       const site=String(o.marketplaceCode||'').toUpperCase();
-      if(!['SH','ML','NS','AZ'].includes(site))return;
+      if(!API_IMPORT_SITES.includes(site))return;
       const externalId=String(o.externalId??'').trim();
       if(!externalId)return;
       const idKey=site+'|'+externalId.replace(/^#/,'').toLowerCase();
@@ -2438,7 +2447,16 @@ document.addEventListener('DOMContentLoaded', () => {
       prepared.push({site:site,id:site==='ML'?'#'+externalId:externalId,orderNumber:site==='NS'?(o.orderNumber??null):null,prod:apiProductSubtotal,frete:apiBuyerShipping,total:apiTotal,nome:names.join('\n'),status:'PAGO',cod:site,sku:skuDisplay,comm:azEstimate?apiTotal*0.15:apiCommission,commPct:azEstimate?15:apiCommissionPct,liq:azEstimate?apiTotal*0.85:apiNet,_azCommEstimated:azEstimate||undefined,_apiImported:true,_apiItems:items,_rawSkus:rawSkus});
       existing.add(idKey);
     });
-    if(!prepared.length&&!enriched){modal.querySelector('#apiOrdersFeedback').textContent='Nenhum pedido novo ou imagem pendente para atualizar. '+duplicates.join(' · ');return;}
+    if(!prepared.length&&!enriched){
+      const msg='Nenhum pedido novo ou imagem pendente para atualizar. '+duplicates.join(' · ');
+      modal.querySelector('#apiOrdersFeedback').textContent=msg;
+      // Por segurança: se nada foi importado nem atualizado (ex: só restavam
+      // pedidos de canal ainda não suportado, ou duplicatas), fecha a janela
+      // em vez de deixá-la aberta esperando o operador perceber pela mensagem.
+      toast(msg,5000);
+      modal.style.display='none';
+      return;
+    }
     // Importação automática: somente pedidos novos completos e registros existentes
     // com imagens/dados financeiros faltantes chegam selecionados pela validação acima.
     if(prepared.length)allRows=allRows.concat(prepared);
@@ -2478,11 +2496,15 @@ document.addEventListener('DOMContentLoaded', () => {
       const meta=modal.querySelector('#apiOrdersMeta');if(meta)meta.textContent='Central do dia '+(data.orderDate||'')+' · '+apiPreviewOrders.length+' pedido(s) acompanhados';
       const lastSync=modal.querySelector('#apiDailyLastSync');if(lastSync)lastSync.textContent=latest?'Última consulta concluída: '+new Date(latest).toLocaleString('pt-BR')+' · '+(data.lastSync?.source==='scheduled'?'automática':'manual'):'Consulta concluída agora.';
       const existing=new Map(allRows.map(r=>[String(r.site)+'|'+String(r.id).replace(/^#/,'').toLowerCase(),r]));
-      const stats={eligible:0,enrichable:0,duplicate:0,incomplete:0,inactive:0,byChannel:{}};
+      const stats={eligible:0,enrichable:0,duplicate:0,incomplete:0,inactive:0,unsupported:0,byChannel:{}};
       body.innerHTML=apiPreviewOrders.map((o,i)=>{
         const items=Array.isArray(o.items)?o.items:[];
-        const itemHtml=items.map(it=>'<div style="padding:3px 0;border-bottom:1px solid var(--border,#444)">'+apiEsc(it.quantity)+' × '+apiEsc(it.name)+' <span style="opacity:.7">SKU: '+apiEsc(it.sku||'sem SKU')+'</span> <span style="opacity:.7">'+(it.unitPrice==null?'':apiEsc(it.unitPrice))+'</span></div>').join('');
+        const itemHtml=items.map(it=>'<div style="padding:3px 0;border-bottom:1px solid var(--border,#444)">'+esc(it.quantity)+' × '+esc(it.name)+' <span style="opacity:.7">SKU: '+esc(it.sku||'sem SKU')+'</span> <span style="opacity:.7">'+(it.unitPrice==null?'':esc(it.unitPrice))+'</span></div>').join('');
         const site=String(o.marketplaceCode||'').toUpperCase();
+        // Canal que a API já manda mas o painel ainda não sabe importar (ex:
+        // EV) — nunca pode virar "novo" elegível, senão fica marcado e depois
+        // é descartado em silêncio em apiImportSelected (ver API_IMPORT_SITES).
+        const importable=API_IMPORT_SITES.includes(site);
         const key=site+'|'+String(o.externalId??'').replace(/^#/,'').toLowerCase();
         const existingRow=existing.get(key);
         const duplicate=!!existingRow;
@@ -2499,13 +2521,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const hasMissingImage=duplicate&&['SH','ML','NS'].includes(site)&&items.some((it,index)=>String(it.imageUrl||'').trim()&&!String(existingRow?._rawSkus?.[index]?.imageUrl||'').trim());
         const canEnrich=hasMissingImage||hasMissingFinancial;
         // Permite completar imagens/dados de pedidos antigos mesmo se já saíram da fila de pendentes.
-        const eligible=complete&&(!duplicate||canEnrich)&&(active||canEnrich);
-        const state=canEnrich?'Já importado · completar dados':(duplicate?'Já importado':(!active?'Saiu da fila de pendentes':(!complete?'Dados incompletos':'Novo · pronto para importar')));
+        const eligible=importable&&complete&&(!duplicate||canEnrich)&&(active||canEnrich);
+        const state=!importable?'Canal ainda não importado pelo painel':(canEnrich?'Já importado · completar dados':(duplicate?'Já importado':(!active?'Saiu da fila de pendentes':(!complete?'Dados incompletos':'Novo · pronto para importar'))));
         if(eligible){if(duplicate)stats.enrichable++;else{stats.eligible++;stats.byChannel[site]=(stats.byChannel[site]||0)+1;}}
-        else if(duplicate)stats.duplicate++;else if(!active)stats.inactive++;else stats.incomplete++;
-        const stateColor=eligible?'#16a34a':(!active?'#64748b':'#d97706');
-        const note=o.statusNote?'<div style="font-size:.7rem;opacity:.7">'+apiEsc(o.statusNote)+'</div>':'';
-        return '<tr style="border-top:1px solid var(--border,#444);opacity:'+(eligible?'1':'.65')+'"><td style="padding:8px"><input class="api-order-check" type="checkbox" data-index="'+i+'" '+(eligible?'checked':'disabled')+'></td><td>'+apiEsc(site)+'</td><td style="font-family:monospace">'+apiEsc(o.externalId)+'</td><td>'+apiEsc(o.orderStatus)+'</td><td>'+apiEsc(o.shippingStatus)+'</td><td>'+apiEsc(o.createdAt)+'</td><td>'+apiEsc(o.total)+'</td><td><details><summary>'+apiEsc(o.itemCount)+' item(ns)</summary><div style="min-width:240px;padding:6px 0">'+(itemHtml||'Detalhes de itens indisponíveis')+'</div></details></td><td style="font-size:.75rem;color:'+stateColor+'">'+state+note+'</td></tr>';
+        else if(!importable)stats.unsupported++;else if(duplicate)stats.duplicate++;else if(!active)stats.inactive++;else stats.incomplete++;
+        const stateColor=eligible?'#16a34a':(!importable?'#64748b':(!active?'#64748b':'#d97706'));
+        const note=o.statusNote?'<div style="font-size:.7rem;opacity:.7">'+esc(o.statusNote)+'</div>':'';
+        return '<tr style="border-top:1px solid var(--border,#444);opacity:'+(eligible?'1':'.65')+'"><td style="padding:8px"><input class="api-order-check" type="checkbox" data-index="'+i+'" '+(eligible?'checked':'disabled')+'></td><td>'+esc(site)+'</td><td style="font-family:monospace">'+esc(o.externalId)+'</td><td>'+esc(o.orderStatus)+'</td><td>'+esc(o.shippingStatus)+'</td><td>'+esc(o.createdAt)+'</td><td>'+esc(o.total)+'</td><td><details><summary>'+esc(o.itemCount)+' item(ns)</summary><div style="min-width:240px;padding:6px 0">'+(itemHtml||'Detalhes de itens indisponíveis')+'</div></details></td><td style="font-size:.75rem;color:'+stateColor+'">'+state+note+'</td></tr>';
       }).join('')||'<tr><td colspan="9" style="padding:20px;text-align:center">Nenhum pedido acompanhado hoje.</td></tr>';
       const summary=modal.querySelector('#apiOrdersSummary');
       if(summary) summary.innerHTML=[
@@ -2513,9 +2535,10 @@ document.addEventListener('DOMContentLoaded', () => {
         ['Dados a completar',stats.enrichable,'#2563eb'],
         ['Já importados',stats.duplicate,'#64748b'],
         ['Saíram da fila',stats.inactive,'#64748b'],
-        ['Incompletos',stats.incomplete,'#d97706']
+        ['Incompletos',stats.incomplete,'#d97706'],
+        ...(stats.unsupported?[['Canal não suportado',stats.unsupported,'#64748b']]:[])
       ].map(x=>'<div style="padding:10px;border:1px solid var(--border,#444);border-radius:9px"><div style="font-size:.72rem;opacity:.75">'+x[0]+'</div><strong style="font-size:1.2rem;color:'+x[2]+'">'+x[1]+'</strong></div>').join('')+
-      Object.entries(stats.byChannel).map(([k,v])=>'<div style="padding:10px;border:1px solid var(--border,#444);border-radius:9px"><div style="font-size:.72rem;opacity:.75">'+apiEsc(k)+'</div><strong style="font-size:1.2rem">'+v+'</strong><span style="font-size:.7rem;opacity:.7"> novo(s)</span></div>').join('');
+      Object.entries(stats.byChannel).map(([k,v])=>'<div style="padding:10px;border:1px solid var(--border,#444);border-radius:9px"><div style="font-size:.72rem;opacity:.75">'+esc(k)+'</div><strong style="font-size:1.2rem">'+v+'</strong><span style="font-size:.7rem;opacity:.7"> novo(s)</span></div>').join('');
       apiUpdateSelected();
       const selectedCount=modal.querySelectorAll('.api-order-check:checked').length;
       if(selectedCount){apiImportSelected();}
@@ -2665,7 +2688,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const list=document.getElementById('shEtiqList');if(!list||!shEtiqUnchecked)return;
     const orders=shEtiqOrders();
     document.getElementById('shEtiqCount').textContent=orders.length;
-    list.innerHTML=orders.map(sn=>'<label><input type="checkbox" class="sh-etiq-chk" value="'+apiEsc(sn)+'"'+(shEtiqUnchecked.has(sn)?'':' checked')+'> '+apiEsc(sn)+'</label>').join('')||'<span style="opacity:.7">Nenhum pedido Shopee carregado na aba Pedidos.</span>';
+    list.innerHTML=orders.map(sn=>'<label><input type="checkbox" class="sh-etiq-chk" value="'+esc(sn)+'"'+(shEtiqUnchecked.has(sn)?'':' checked')+'> '+esc(sn)+'</label>').join('')||'<span style="opacity:.7">Nenhum pedido Shopee carregado na aba Pedidos.</span>';
     shEtiqUpdateSel();
   }
   document.getElementById('shEtiqList').addEventListener('change',e=>{
@@ -2716,8 +2739,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }finally{
       shEtiqGerar.busy=false;
       box.innerHTML=items.map(it=>it.ok
-        ?'<div class="sh-etiq-res ok"><img src="'+it.url+'" alt=""><span>✓ '+apiEsc(it.sn)+'</span></div>'
-        :'<div class="sh-etiq-res err"><span>✗ <b>'+apiEsc(it.sn)+'</b> — '+apiEsc(it.msg)+'</span></div>').join('');
+        ?'<div class="sh-etiq-res ok"><img src="'+it.url+'" alt=""><span>✓ '+esc(it.sn)+'</span></div>'
+        :'<div class="sh-etiq-res err"><span>✗ <b>'+esc(it.sn)+'</b> — '+esc(it.msg)+'</span></div>').join('');
       prn.style.display=shEtiqImages.length?'inline-block':'none';
       shEtiqUpdateSel();
     }

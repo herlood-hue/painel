@@ -127,13 +127,6 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
 .clear-mkt-btn{padding:.38rem .45rem;font-size:.72rem;font-family:var(--font);background:rgba(240,92,92,.1);border:1px solid rgba(240,92,92,.3);color:var(--red-text);border-radius:6px;cursor:pointer;transition:all .15s;white-space:nowrap}
 .clear-mkt-btn:hover{background:rgba(240,92,92,.22)}
 .mkt-count{font-size:.68rem;font-family:var(--mono);color:var(--text3);margin-top:.3rem;min-height:.85rem}
-.comm-grid{display:grid;grid-template-columns:1fr 1fr;gap:.35rem}
-.comm-item{display:flex;flex-direction:column;gap:.15rem}
-.comm-item label{font-size:.63rem;font-weight:600;color:var(--text3)}
-.comm-input-wrap{display:flex;align-items:center;background:var(--bg3);border:1px solid var(--border);border-radius:6px;overflow:hidden}
-.comm-input-wrap input{flex:1;background:none;border:none;padding:.28rem .4rem;min-height:26px;font-size:.76rem;font-family:var(--mono);color:var(--text);width:0;cursor:default}
-.comm-input-wrap span{padding:.28rem .4rem;font-size:.66rem;font-family:var(--mono);color:var(--text3);background:var(--bg4);border-left:1px solid var(--border)}
-.main-header{padding:.75rem 1.25rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:.75rem;background:var(--bg2);flex-shrink:0;flex-wrap:wrap}
 .main-actions{display:flex;align-items:center;gap:.4rem;margin-left:auto;flex-shrink:0}
 .action-btn{padding:.38rem .75rem;min-height:32px;font-size:.73rem;font-weight:600;font-family:var(--font);border:none;border-radius:7px;cursor:pointer;transition:all .15s}
 .btn-green{background:var(--green);color:#0a1f14}.btn-green:hover{background:var(--green2)}
@@ -167,7 +160,7 @@ tbody tr.hidden-row{display:none}
 .site-sh{background:rgba(249,115,22,.15);color:var(--sh-text)}.site-ml{background:rgba(250,204,21,.12);color:var(--ml-text)}.site-az{background:rgba(96,165,250,.12);color:var(--az-text)}.site-ev{background:rgba(74,222,128,.12);color:var(--ev-text)}.site-ns{background:rgba(139,92,246,.14);color:var(--ns-text)}
 .num-cell{font-family:var(--mono);font-size:.75rem;text-align:right;white-space:nowrap}
 .num-pos{color:var(--green-text)}.num-neg{color:var(--red-text)}
-.id-cell{font-family:var(--mono);font-size:.75rem;color:var(--text2);max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;transition:background .15s,color .15s;border-radius:4px}
+.id-cell{font-family:var(--mono);font-size:.75rem;color:var(--text2);max-width:165px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;transition:background .15s,color .15s;border-radius:4px}
 .id-cell:hover{color:var(--accent)}
 .id-cell.copied{background:rgba(52,199,138,.18);color:var(--green-text)!important;text-overflow:clip}
 .nome-cell{font-size:.8rem;color:var(--text2);max-width:170px;white-space:normal;line-height:1.4}
@@ -265,7 +258,7 @@ tr:hover .del-btn,.del-btn:focus-visible{opacity:.7}
 /* ── RESTORE BANNER ── */
 .restore-banner{display:none;align-items:center;gap:.6rem;padding:.45rem 1.25rem;background:rgba(240,180,41,.09);border-bottom:1px solid rgba(240,180,41,.25);font-size:.72rem;color:var(--yellow-text);flex-shrink:0;flex-wrap:wrap}
 .restore-banner span{flex:1}
- .backup-toolbar{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;padding:.35rem 1rem;background:var(--bg2);border-bottom:1px solid var(--border);font-size:.68rem;color:var(--text3)}
+ .backup-toolbar{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;padding:.35rem 1rem;background:var(--bg2);border-top:1px solid var(--border);font-size:.68rem;color:var(--text3);flex-shrink:0}
  .backup-toolbar .backup-status{flex:1;min-width:180px}
  .backup-toolbar button,.backup-toolbar label{font:inherit;font-weight:700;padding:.25rem .55rem;border:1px solid var(--border2);border-radius:5px;background:var(--bg3);color:var(--text2);cursor:pointer}
  #backupDownloadBtn{min-height:26px}
@@ -405,6 +398,7 @@ tr:hover .del-btn,.del-btn:focus-visible{opacity:.7}
     <button type="button" id="apiOrdersOpen" class="upload-btn" style="width:100%;cursor:pointer;background:var(--accent-solid);color:#fff;border:0">📥 Buscar e importar pedidos</button>
     <div class="api-status-row" id="apiOrdersChannelStatus"></div>
     <div class="sku-status" id="apiOrdersLastSync" style="margin-top:.4rem">Nenhuma consulta feita neste navegador ainda.</div>
+    <div class="sku-status" id="apiOrdersPopupWarn" style="display:none;margin-top:.4rem;color:#d97706"></div>
   </div>
 
   <div class="sidebar-section">
@@ -491,22 +485,10 @@ tr:hover .del-btn,.del-btn:focus-visible{opacity:.7}
       </div>
     </div>
   </details>
-
-  <div class="sidebar-section" id="avgSection" style="display:none">
-    <div class="section-label">📊 Média de Comissões</div>
-    <div class="comm-grid" id="avgGrid"></div>
-    <div style="margin-top:.45rem;font-size:.62rem;color:var(--text3);line-height:1.5">SH/ML: taxa real da planilha · AZ: total × 15%</div>
-  </div>
 </aside>
 
 <div class="main">
 
-  <div class="backup-toolbar">
-    <span class="backup-status" id="backupStatus">💾 Salvamento automático ativo</span>
-    <button type="button" id="backupDownloadBtn">⬇ Baixar backup</button>
-    <label for="backupImportInput">↥ Restaurar backup</label>
-    <input type="file" id="backupImportInput" accept=".json,application/json" style="display:none">
-  </div>
   <div class="restore-banner" id="restoreBanner">
     <span id="restoreMsg">💾 Sessão anterior encontrada</span>
     <button class="restore-btn yes" onclick="dismissRestore()">OK</button>
@@ -519,12 +501,8 @@ tr:hover .del-btn,.del-btn:focus-visible{opacity:.7}
     <button class="tab-btn" role="tab" aria-selected="false" data-tab="declaracoes">📄 Declarações</button>
     <button class="tab-btn" role="tab" aria-selected="false" data-tab="etiquetas">🏷️ Etiquetas</button>
     <button class="tab-btn" role="tab" aria-selected="false" data-tab="etiq-shml">🏷️ Etiquetas SH · ML</button>
-  </div>
-
-  <!-- ════ ABA PEDIDOS ════ -->
-  <div class="tab-panel active" id="tab-pedidos">
-  <div class="main-header">
-    <div class="main-actions">
+    <!-- Só aparece com a aba Pedidos ativa (ver toggle no clique das abas). -->
+    <div class="main-actions" id="mainActionsBar">
       <button class="action-btn btn-accent" id="pickBtn">📋 Separação</button>
       <button class="action-btn btn-secondary" id="copyAllBtn">Copiar Tudo</button>
       <button class="action-btn btn-secondary" id="exportXLSBtn">Salvar XLS</button>
@@ -532,6 +510,9 @@ tr:hover .del-btn,.del-btn:focus-visible{opacity:.7}
       <button class="action-btn btn-red" id="clearBtn">Limpar Tudo</button>
     </div>
   </div>
+
+  <!-- ════ ABA PEDIDOS ════ -->
+  <div class="tab-panel active" id="tab-pedidos">
   <div class="dup-panel" id="dupPanel"></div>
   <div class="filter-bar">
     <button class="filter-btn all active" data-filter="ALL">Todos <span class="filter-count" id="stat-total">0</span></button>
@@ -710,6 +691,12 @@ tr:hover .del-btn,.del-btn:focus-visible{opacity:.7}
     </div>
   </div> <!-- /tab-etiq-shml -->
 
+  <div class="backup-toolbar">
+    <span class="backup-status" id="backupStatus">💾 Salvamento automático ativo</span>
+    <button type="button" id="backupDownloadBtn">⬇ Baixar backup</button>
+    <label for="backupImportInput">↥ Restaurar backup</label>
+    <input type="file" id="backupImportInput" accept=".json,application/json" style="display:none">
+  </div>
 </div><!-- /main -->
 </div><!-- /app -->
 
@@ -800,6 +787,13 @@ document.addEventListener('DOMContentLoaded', () => {
   // Pedidos com mais de 3 itens começam recolhidos; o estado só vive em memória
   // (não é salvo no autosave nem em localStorage), por índice da linha em allRows.
   const expandedRows = new Set();
+
+  // Painéis externos abertos junto com "Buscar e importar pedidos" (só abre —
+  // não lê, não preenche, não automatiza nada neles).
+  const PAINEIS_EXTERNOS=[
+    {label:'Estante Virtual', url:'https://livreiro.estantevirtual.com.br/vendas?termo=&periodo=total&status=standby&forma_pagamento=todas&carrier=&envio='},
+    {label:'UpSeller', url:'https://app.upseller.com/pt/order/to-ship'}
+  ];
 
   const fmt = v => { if (v===''||v==null) return ''; const n=typeof v==='string'?parseFloat(v.replace(',','.')):Number(v); return isNaN(n)?String(v):n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); };
   // Escapa qualquer valor vindo de pedidos (API ou arquivo) antes de entrar em
@@ -1311,7 +1305,7 @@ document.addEventListener('DOMContentLoaded', () => {
           }
           td.contentEditable='true'; td.focus(); const range=document.createRange(); range.selectNodeContents(td); const sel=window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
         });
-        const saveEdit=()=>{ if(td.contentEditable!=='true') return; td.contentEditable='false'; const field=td.dataset.field; const raw=td.innerText.replace(/\n/g,' ').trim(); if(['prod','frete','total','liq'].includes(field)){ const num=parseFloat(raw.replace(/\./g,'').replace(',','.')); d[field]=isNaN(num)?d[field]:num; td.textContent=fmt(d[field]); } else { d[field]=raw; } tr.dataset.search=[d.id,d.nome,d.sku,d.site].join(' ').toLowerCase(); updateAvgComm(); autoSave(); };
+        const saveEdit=()=>{ if(td.contentEditable!=='true') return; td.contentEditable='false'; const field=td.dataset.field; const raw=td.innerText.replace(/\n/g,' ').trim(); if(['prod','frete','total','liq'].includes(field)){ const num=parseFloat(raw.replace(/\./g,'').replace(',','.')); d[field]=isNaN(num)?d[field]:num; td.textContent=fmt(d[field]); } else { d[field]=raw; } tr.dataset.search=[d.id,d.nome,d.sku,d.site].join(' ').toLowerCase(); autoSave(); };
         td.addEventListener('blur',saveEdit);
         td.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();saveEdit();td.blur();} if(e.key==='Escape'){td.contentEditable='false';renderAll();} });
       });
@@ -1328,7 +1322,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('emptyState').style.display=hasData?'none':'flex';
     document.getElementById('mainTable').style.display=hasData?'table':'none';
     // Atualiza contadores e botões de todas as abas
-    updateStats(); updateAvgComm(); applyFilter(); updateDeclCounts(); updateEtiqCounts();
+    updateStats(); applyFilter(); updateDeclCounts(); updateEtiqCounts();
   }
 
   function addRows(newRows) { allRows=allRows.concat(newRows); showDupPanel(detectDuplicates(allRows)); renderAll(); autoSave(); toast(`✓ ${newRows.length} pedidos adicionados`); }
@@ -1537,7 +1531,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('emptyState').style.display='flex';
     document.getElementById('mainTable').style.display='none';
     document.getElementById('dupPanel').classList.remove('visible');
-    updateStats(); updateAvgComm(); localStorage.removeItem(AUTOSAVE_KEY);
+    updateStats(); localStorage.removeItem(AUTOSAVE_KEY);
     toastUndo(`${n} pedido${n>1?'s':''} apagado${n>1?'s':''}`, ()=>{
       allRows=backupRows;
       if(backupWorkbooks)window._rawWorkbooks=backupWorkbooks;
@@ -1596,14 +1590,6 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   });
 
-  function updateAvgComm() {
-    const section=document.getElementById('avgSection'),grid=document.getElementById('avgGrid');
-    const cfg=[{id:'SH',label:'Shopee',color:'var(--sh-text)'},{id:'ML',label:'Mercado Livre',color:'var(--ml-text)'},{id:'AZ',label:'Amazon',color:'var(--az-text)'}];
-    let hasAny=false;
-    const items=cfg.map(p=>{ const rows=allRows.filter(r=>r.site===p.id&&r.commPct!=null); if(!rows.length)return null; hasAny=true; const avg=rows.reduce((s,r)=>s+r.commPct,0)/rows.length; return `<div class="comm-item"><label style="color:${p.color}">${p.label}</label><div class="comm-input-wrap"><input type="text" readonly value="${avg.toFixed(1)}" style="cursor:default;pointer-events:none"><span>%</span></div></div>`; }).filter(Boolean);
-    section.style.display=hasAny?'block':'none'; grid.innerHTML=items.join('');
-  }
-
   // ── NAVEGAÇÃO DE ABAS ──
   const autoDocsStarted={declaracoes:false,etiquetas:false};
   async function autoGenerateDocuments(tab){
@@ -1632,6 +1618,8 @@ document.addEventListener('DOMContentLoaded', () => {
       btn.classList.add('active');
       btn.setAttribute('aria-selected','true');
       document.getElementById('tab-'+btn.dataset.tab).classList.add('active');
+      // Separação/Copiar Tudo/Salvar XLS/Limpar Tudo só fazem sentido na aba Pedidos.
+      document.getElementById('mainActionsBar').style.display=btn.dataset.tab==='pedidos'?'flex':'none';
       if(btn.dataset.tab==='pedidos'){autoDocsStarted.declaracoes=false;autoDocsStarted.etiquetas=false;}
       if(btn.dataset.tab==='declaracoes'||btn.dataset.tab==='etiquetas') autoGenerateDocuments(btn.dataset.tab);
     };
@@ -2778,7 +2766,23 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }catch(err){feedback.textContent='Falha ao sincronizar central diária: '+String(err.message||err);body.innerHTML='<tr><td colspan="9" style="padding:20px;text-align:center">Não foi possível atualizar os pedidos.</td></tr>';}
   }
-  document.getElementById('apiOrdersOpen')?.addEventListener('click',()=>{apiEnsureModal();const modal=document.getElementById('apiOrdersModal');modal.style.display='flex';modal.querySelector('#apiOrdersClose')?.focus();apiFetchOrders();});
+  // Chama window.open logo no começo do clique, antes de qualquer await (senão o
+  // Chrome bloqueia as abas). O Chrome pode deixar abrir só uma por clique; se
+  // alguma vier bloqueada (window.open devolve null), mostra um aviso persistente
+  // com os links. A consulta à API segue igual nos dois casos.
+  function abrirPaineisExternos(){
+    const blocked=PAINEIS_EXTERNOS.filter(p=>!window.open(p.url,'_blank','noopener'));
+    const warn=document.getElementById('apiOrdersPopupWarn');
+    if(!warn)return;
+    if(blocked.length){
+      warn.innerHTML='⚠ Pop-up bloqueado. Permita pop-ups para pedidossebo.netlify.app (ícone na barra de endereço → Sempre permitir) e clique de novo, ou abra direto: '+
+        blocked.map(p=>'<a href="'+esc(p.url)+'" target="_blank" rel="noopener">'+esc(p.label)+'</a>').join(' · ');
+      warn.style.display='block';
+    } else {
+      warn.style.display='none';
+    }
+  }
+  document.getElementById('apiOrdersOpen')?.addEventListener('click',()=>{abrirPaineisExternos();apiEnsureModal();const modal=document.getElementById('apiOrdersModal');modal.style.display='flex';modal.querySelector('#apiOrdersClose')?.focus();apiFetchOrders();});
 
   // ── ETIQUETAS SHOPEE ─────────────────────────────────────────────────────
   // O backend devolve o ZPL térmico da Shopee (uma imagem ~DG com a etiqueta

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Processador de Planilhas v14.3 — Testes</title>
+<title>Processador de Planilhas v15.1 — Testes</title>
 <script>
 // ── TRATAMENTO DE ERRO GLOBAL ── captura erros mesmo se quebrarem a inicialização dos botões
 (function(){
@@ -50,7 +50,7 @@
 :root {
   --bg:#0f1117;--bg2:#161b27;--bg3:#1e2535;--bg4:#252d3d;
   --border:#2a3347;--border2:#344060;
-  --text:#e8edf5;--text2:#8899bb;--text3:#4f617a;
+  --text:#e8edf5;--text2:#8899bb;--text3:#8a9bb8;
   --accent:#4f8ef7;--accent2:#3a72e0;
   --green:#34c78a;--green2:#28a573;
   --red:#f05c5c;--red2:#d44040;
@@ -58,9 +58,20 @@
   --sh:#f97316;--ml:#facc15;--az:#60a5fa;--ev:#4ade80;--ns:#8b5cf6;
   --dup:#f87171;--radius:10px;
   --font:'Sora',sans-serif;--mono:'JetBrains Mono',monospace;
+  /* Variáveis de TEXTO separadas das de fundo/badge — no escuro são iguais
+     às originais (contraste já ok); no claro (body.light) ficam mais
+     escuras, porque as variáveis originais continuam servindo de fundo em
+     botões (ex: .decl-gen-sh usa background:var(--sh)) e não podem mudar. */
+  --sh-text:var(--sh);--ml-text:var(--ml);--az-text:var(--az);--ev-text:var(--ev);--ns-text:var(--ns);
+  --yellow-text:var(--yellow);--green-text:var(--green);--red-text:var(--red);
+  --purple-text:#a78bfa;
 }
-body.light{--bg:#f0f4fc;--bg2:#fff;--bg3:#e8eef8;--bg4:#dde5f5;--border:#c8d5ec;--border2:#a8bde0;--text:#0f1b35;--text2:#3a5080;--text3:#7a90b5}
+body.light{--bg:#f0f4fc;--bg2:#fff;--bg3:#e8eef8;--bg4:#dde5f5;--border:#c8d5ec;--border2:#a8bde0;--text:#0f1b35;--text2:#3a5080;--text3:#51658a;
+  --sh-text:#b13a0b;--ml-text:#7a5d00;--az-text:#1d4ed8;--ev-text:#166534;--ns-text:#6d28d9;
+  --yellow-text:#7a5d00;--green-text:#166534;--red-text:#c81e1e;--purple-text:#6d28d9}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;transition:background .3s,color .3s}
 .app{display:flex;height:100vh;overflow:hidden}
 .sidebar{width:310px;min-width:270px;background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;flex-shrink:0}
@@ -73,10 +84,10 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
 .icon-btn{background:var(--bg3);border:1px solid var(--border);color:var(--text2);width:28px;height:28px;border-radius:6px;cursor:pointer;font-size:.85rem;display:flex;align-items:center;justify-content:center;transition:all .15s}
 .icon-btn:hover{background:var(--bg4);color:var(--text)}
 .sidebar-section{padding:.85rem 1.1rem;border-bottom:1px solid var(--border)}
-.section-label{font-size:.63rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--text3);margin-bottom:.6rem}
+.section-label{font-size:.68rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--text3);margin-bottom:.6rem}
 .sku-upload{background:linear-gradient(135deg,rgba(240,180,41,.08),rgba(240,180,41,.03));border:1px dashed var(--yellow2);border-radius:var(--radius);padding:.8rem}
-.sku-label{font-size:.78rem;font-weight:700;color:var(--yellow);margin-bottom:.5rem}
-.upload-btn{width:100%;padding:.45rem;font-size:.77rem;font-weight:600;background:rgba(240,180,41,.12);border:1px solid var(--yellow2);color:var(--yellow);border-radius:7px;cursor:pointer;font-family:var(--font);transition:all .15s;position:relative;overflow:hidden;display:block;text-align:center}
+.sku-label{font-size:.78rem;font-weight:700;color:var(--yellow-text);margin-bottom:.5rem}
+.upload-btn{width:100%;padding:.45rem;font-size:.77rem;font-weight:600;background:rgba(240,180,41,.12);border:1px solid var(--yellow2);color:var(--yellow-text);border-radius:7px;cursor:pointer;font-family:var(--font);transition:all .15s;position:relative;overflow:hidden;display:block;text-align:center}
 .upload-btn:hover{background:rgba(240,180,41,.22)}
 .upload-btn input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}
 .sku-status{font-size:.68rem;color:var(--text3);margin-top:.35rem;font-family:var(--mono)}
@@ -85,23 +96,23 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
 .mkt-item.has-data{border-color:var(--border2)}
 .mkt-header{display:flex;align-items:center;gap:.5rem;margin-bottom:.45rem}
 .mkt-badge{font-size:.62rem;font-weight:700;font-family:var(--mono);padding:2px 5px;border-radius:4px}
-.badge-sh{background:rgba(249,115,22,.15);color:var(--sh)}.badge-ml{background:rgba(250,204,21,.12);color:var(--ml)}.badge-az{background:rgba(96,165,250,.12);color:var(--az)}.badge-ev{background:rgba(74,222,128,.12);color:var(--ev)}
+.badge-sh{background:rgba(249,115,22,.15);color:var(--sh-text)}.badge-ml{background:rgba(250,204,21,.12);color:var(--ml-text)}.badge-az{background:rgba(96,165,250,.12);color:var(--az-text)}.badge-ev{background:rgba(74,222,128,.12);color:var(--ev-text)}
 .mkt-name{font-size:.8rem;font-weight:600;color:var(--text)}.mkt-name a{color:inherit;text-decoration:none}.mkt-name a:hover{color:var(--accent)}
-.mkt-link{font-size:.65rem;color:var(--text3);margin-left:auto}.mkt-link a{color:var(--accent);text-decoration:none;font-family:var(--mono)}
+.mkt-link{font-size:.65rem;color:var(--text3);margin-left:auto}.mkt-link a{color:var(--accent);text-decoration:none;font-family:var(--mono);padding:.15rem .25rem;margin:-.15rem -.25rem;display:inline-block}
 .mkt-actions{display:flex;gap:.4rem;align-items:center}
 .upload-mkt-btn{flex:1;padding:.38rem .55rem;font-size:.72rem;font-weight:600;font-family:var(--font);background:var(--bg4);border:1px solid var(--border2);color:var(--text2);border-radius:6px;cursor:pointer;position:relative;overflow:hidden;transition:all .15s;display:block;text-align:center;white-space:nowrap}
 .upload-mkt-btn:hover{background:var(--accent);border-color:var(--accent);color:#fff}
 .upload-mkt-btn input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}
 .copy-mkt-btn{padding:.38rem .5rem;font-size:.72rem;font-weight:600;font-family:var(--font);background:var(--bg4);border:1px solid var(--border2);color:var(--text2);border-radius:6px;cursor:pointer;transition:all .15s;white-space:nowrap}
 .copy-mkt-btn:hover{background:var(--bg2);color:var(--text)}
-.clear-mkt-btn{padding:.38rem .45rem;font-size:.72rem;font-family:var(--font);background:rgba(240,92,92,.1);border:1px solid rgba(240,92,92,.3);color:var(--red);border-radius:6px;cursor:pointer;transition:all .15s;white-space:nowrap}
+.clear-mkt-btn{padding:.38rem .45rem;font-size:.72rem;font-family:var(--font);background:rgba(240,92,92,.1);border:1px solid rgba(240,92,92,.3);color:var(--red-text);border-radius:6px;cursor:pointer;transition:all .15s;white-space:nowrap}
 .clear-mkt-btn:hover{background:rgba(240,92,92,.22)}
-.mkt-count{font-size:.62rem;font-family:var(--mono);color:var(--text3);margin-top:.3rem;min-height:.85rem}
+.mkt-count{font-size:.68rem;font-family:var(--mono);color:var(--text3);margin-top:.3rem;min-height:.85rem}
 .comm-grid{display:grid;grid-template-columns:1fr 1fr;gap:.35rem}
 .comm-item{display:flex;flex-direction:column;gap:.15rem}
 .comm-item label{font-size:.63rem;font-weight:600;color:var(--text3)}
 .comm-input-wrap{display:flex;align-items:center;background:var(--bg3);border:1px solid var(--border);border-radius:6px;overflow:hidden}
-.comm-input-wrap input{flex:1;background:none;border:none;outline:none;padding:.28rem .4rem;font-size:.76rem;font-family:var(--mono);color:var(--text);width:0;cursor:default}
+.comm-input-wrap input{flex:1;background:none;border:none;padding:.28rem .4rem;min-height:26px;font-size:.76rem;font-family:var(--mono);color:var(--text);width:0;cursor:default}
 .comm-input-wrap span{padding:.28rem .4rem;font-size:.66rem;font-family:var(--mono);color:var(--text3);background:var(--bg4);border-left:1px solid var(--border)}
 .main-header{padding:.75rem 1.25rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:.75rem;background:var(--bg2);flex-shrink:0;flex-wrap:wrap}
 .stats-row{display:flex;gap:.5rem;flex:1;flex-wrap:wrap}
@@ -112,19 +123,19 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
 .main-actions{display:flex;gap:.4rem;margin-left:auto;flex-shrink:0}
 .action-btn{padding:.38rem .75rem;font-size:.73rem;font-weight:600;font-family:var(--font);border:none;border-radius:7px;cursor:pointer;transition:all .15s}
 .btn-green{background:var(--green);color:#0a1f14}.btn-green:hover{background:var(--green2)}
-.btn-red{background:rgba(240,92,92,.15);border:1px solid var(--red2);color:var(--red)}.btn-red:hover{background:rgba(240,92,92,.25)}
+.btn-red{background:rgba(240,92,92,.15);border:1px solid var(--red2);color:var(--red-text)}.btn-red:hover{background:rgba(240,92,92,.25)}
 .btn-accent{background:var(--accent);color:#fff}.btn-accent:hover{background:var(--accent2)}
-.btn-purple{background:rgba(167,139,250,.15);border:1px solid rgba(167,139,250,.4);color:#a78bfa}.btn-purple:hover{background:rgba(167,139,250,.25)}
+.btn-purple{background:rgba(167,139,250,.15);border:1px solid rgba(167,139,250,.4);color:var(--purple-text)}.btn-purple:hover{background:rgba(167,139,250,.25)}
 .filter-bar{padding:.5rem 1.25rem;border-bottom:1px solid var(--border);display:flex;gap:.4rem;align-items:center;background:var(--bg2);flex-shrink:0;flex-wrap:wrap}
-.filter-btn{padding:.22rem .55rem;font-size:.68rem;font-weight:600;font-family:var(--font);background:var(--bg3);border:1px solid var(--border);color:var(--text2);border-radius:20px;cursor:pointer;transition:all .15s}
+.filter-btn{padding:.22rem .55rem;min-height:26px;font-size:.68rem;font-weight:600;font-family:var(--font);background:var(--bg3);border:1px solid var(--border);color:var(--text2);border-radius:20px;cursor:pointer;transition:all .15s}
 .filter-btn.active{color:#fff;border-color:transparent}
 .filter-btn.all.active{background:var(--accent)}.filter-btn.sh.active{background:var(--sh)}.filter-btn.ml.active{background:#b8960a;color:#0a0800}.filter-btn.az.active{background:var(--az);color:#051020}.filter-btn.ev.active{background:var(--green2);color:#021408}.filter-btn.ns.active{background:var(--ns);color:#fff}.filter-btn.dup.active{background:var(--dup)}
 .filter-btn:hover:not(.active){background:var(--bg4);color:var(--text)}
-.search-wrap{margin-left:auto;position:relative}.search-wrap input{padding:.25rem .6rem .25rem 1.65rem;font-size:.7rem;font-family:var(--font);background:var(--bg3);border:1px solid var(--border);color:var(--text);border-radius:20px;outline:none;width:165px;transition:all .2s}.search-wrap input:focus{border-color:var(--border2);width:205px}.search-wrap::before{content:'⌕';position:absolute;left:.5rem;top:50%;transform:translateY(-50%);color:var(--text3);font-size:.9rem;pointer-events:none}
+.search-wrap{margin-left:auto;position:relative}.search-wrap input{padding:.25rem .6rem .25rem 1.65rem;min-height:26px;font-size:.7rem;font-family:var(--font);background:var(--bg3);border:1px solid var(--border);color:var(--text);border-radius:20px;width:165px;transition:all .2s}.search-wrap input:focus{border-color:var(--border2);width:205px}.search-wrap::before{content:'⌕';position:absolute;left:.5rem;top:50%;transform:translateY(-50%);color:var(--text3);font-size:.9rem;pointer-events:none}
 .table-area{flex:1;overflow:auto;min-height:0}
 table{width:100%;border-collapse:collapse;font-size:.75rem}
 thead tr{position:sticky;top:0;z-index:5}
-th{padding:.42rem .58rem;text-align:left;background:var(--bg3);color:var(--text3);font-size:.6rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;border-bottom:1px solid var(--border);white-space:nowrap;cursor:pointer;user-select:none;transition:color .15s}
+th{padding:.42rem .58rem;text-align:left;background:var(--bg3);color:var(--text3);font-size:.66rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;border-bottom:1px solid var(--border);white-space:nowrap;cursor:pointer;user-select:none;transition:color .15s}
 th:hover{color:var(--text)}.th.sorted-asc::after{content:' ↑';color:var(--accent)}.th.sorted-desc::after{content:' ↓';color:var(--accent)}
 th.sorted-asc::after{content:' ↑';color:var(--accent)}
 th.sorted-desc::after{content:' ↓';color:var(--accent)}
@@ -133,18 +144,18 @@ tbody tr{transition:background .1s}tbody tr:hover{background:var(--bg3)}
 tbody tr.dup-row{background:rgba(248,113,113,.05)}tbody tr.dup-row:hover{background:rgba(248,113,113,.09)}
 tbody tr.hidden-row{display:none}
 .site-badge{font-size:.6rem;font-weight:700;font-family:var(--mono);padding:2px 5px;border-radius:4px;display:inline-block}
-.site-sh{background:rgba(249,115,22,.15);color:var(--sh)}.site-ml{background:rgba(250,204,21,.12);color:var(--ml)}.site-az{background:rgba(96,165,250,.12);color:var(--az)}.site-ev{background:rgba(74,222,128,.12);color:var(--ev)}.site-ns{background:rgba(139,92,246,.14);color:var(--ns)}
-.num-cell{font-family:var(--mono);font-size:.71rem;text-align:right;white-space:nowrap}
-.num-pos{color:var(--green)}.num-neg{color:var(--red)}
-.id-cell{font-family:var(--mono);font-size:.67rem;color:var(--text2);max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;transition:background .15s,color .15s;border-radius:4px}
+.site-sh{background:rgba(249,115,22,.15);color:var(--sh-text)}.site-ml{background:rgba(250,204,21,.12);color:var(--ml-text)}.site-az{background:rgba(96,165,250,.12);color:var(--az-text)}.site-ev{background:rgba(74,222,128,.12);color:var(--ev-text)}.site-ns{background:rgba(139,92,246,.14);color:var(--ns-text)}
+.num-cell{font-family:var(--mono);font-size:.75rem;text-align:right;white-space:nowrap}
+.num-pos{color:var(--green-text)}.num-neg{color:var(--red-text)}
+.id-cell{font-family:var(--mono);font-size:.75rem;color:var(--text2);max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;transition:background .15s,color .15s;border-radius:4px}
 .id-cell:hover{color:var(--accent)}
-.id-cell.copied{background:rgba(52,199,138,.18);color:var(--green)!important;text-overflow:clip}
-.nome-cell{font-size:.73rem;color:var(--text2);max-width:170px;white-space:normal;line-height:1.4}
+.id-cell.copied{background:rgba(52,199,138,.18);color:var(--green-text)!important;text-overflow:clip}
+.nome-cell{font-size:.8rem;color:var(--text2);max-width:170px;white-space:normal;line-height:1.4}
 .nome-sep{color:var(--text3);font-size:.6rem;display:block;line-height:1.1}
-.sku-cell{font-family:var(--mono);font-size:.67rem;color:var(--text2);white-space:normal;line-height:1.5}
+.sku-cell{font-family:var(--mono);font-size:.75rem;color:var(--text2);white-space:normal;line-height:1.5}
 .sku-count{font-size:.59rem;font-weight:700;color:var(--text3);display:block;margin-bottom:1px;letter-spacing:.04em}
-.liq-cell{font-family:var(--mono);font-weight:700;color:var(--yellow)}
-.comm-cell{font-family:var(--mono);font-size:.67rem;color:var(--text3)}
+.liq-cell{font-family:var(--mono);font-weight:700;font-size:.75rem;color:var(--yellow-text)}
+.comm-cell{font-family:var(--mono);font-size:.75rem;color:var(--text3)}
 .dup-icon{color:var(--dup);margin-right:.22rem;font-size:.72rem;cursor:help}
 .empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:.6rem;color:var(--text3)}
 .empty-icon{font-size:2.2rem;opacity:.4}.empty-text{font-size:.8rem}
@@ -165,9 +176,9 @@ tr.drag-over{outline:2px dashed var(--accent);outline-offset:-2px}
 .drag-handle{cursor:grab;color:var(--text3);font-size:.75rem;padding:0 .3rem;user-select:none;opacity:0;transition:opacity .15s}
 tr:hover .drag-handle{opacity:1}
 .drag-handle:active{cursor:grabbing}
-.del-btn{opacity:0;background:none;border:none;color:var(--red);cursor:pointer;font-size:.8rem;padding:0 .3rem;transition:opacity .15s;line-height:1}
-tr:hover .del-btn{opacity:.7}
-.del-btn:hover{opacity:1!important}
+.del-btn{opacity:0;background:none;border:none;color:var(--red-text);cursor:pointer;font-size:.8rem;padding:0 .3rem;transition:opacity .15s;line-height:1}
+tr:hover .del-btn,.del-btn:focus-visible{opacity:.7}
+.del-btn:hover,.del-btn:focus-visible{opacity:1!important}
 .pick-overlay{position:fixed;inset:0;background:var(--bg);z-index:150;display:none;flex-direction:column;overflow:hidden}
 .pick-overlay.open{display:flex}
 .pick-header{padding:.9rem 1.5rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:1rem;background:var(--bg2);flex-shrink:0}
@@ -190,7 +201,7 @@ tr:hover .del-btn{opacity:.7}
 .pick-item.done{opacity:.35}
 .pick-item.done .pick-nome{text-decoration:line-through}
 .pick-check{width:15px;height:15px;border:2px solid var(--border2);border-radius:4px;flex-shrink:0;margin-top:2px;display:flex;align-items:center;justify-content:center;font-size:.65rem;transition:all .15s}
-.pick-item.done .pick-check{background:var(--green);border-color:var(--green);color:#fff}
+.pick-item.done .pick-check{background:var(--green);border-color:var(--green-text);color:#fff}
 .pick-item-content{flex:1;min-width:0}
 .pick-nome{font-size:.76rem;color:var(--text);line-height:1.4;display:flex;align-items:center;gap:.38rem;flex-wrap:wrap}
 .pick-edition-badge{display:inline-flex;align-items:center;padding:2px 6px;border-radius:5px;background:rgba(240,72,72,.14);border:1px solid rgba(240,72,72,.55);color:#ff7777;font-size:.61rem;font-weight:800;line-height:1.35;text-transform:uppercase;letter-spacing:.025em;white-space:nowrap;flex-shrink:0}
@@ -207,23 +218,24 @@ tr:hover .del-btn{opacity:.7}
 .universal-box input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
 .universal-log{margin-top:.5rem;display:flex;flex-direction:column;gap:.2rem;max-height:90px;overflow-y:auto}
 .universal-log-item{font-size:.62rem;font-family:var(--mono);padding:.18rem .38rem;border-radius:4px;display:flex;align-items:center;gap:.4rem;line-height:1.4}
-.universal-log-item.ok-sh{background:rgba(249,115,22,.12);color:var(--sh)}
-.universal-log-item.ok-ml{background:rgba(250,204,21,.1);color:var(--ml)}
-.universal-log-item.ok-az{background:rgba(96,165,250,.12);color:var(--az)}
-.universal-log-item.ok-ev{background:rgba(74,222,128,.12);color:var(--ev)}
-.universal-log-item.err{background:rgba(240,92,92,.1);color:var(--red)}
+.universal-log-item.ok-sh{background:rgba(249,115,22,.12);color:var(--sh-text)}
+.universal-log-item.ok-ml{background:rgba(250,204,21,.1);color:var(--ml-text)}
+.universal-log-item.ok-az{background:rgba(96,165,250,.12);color:var(--az-text)}
+.universal-log-item.ok-ev{background:rgba(74,222,128,.12);color:var(--ev-text)}
+.universal-log-item.err{background:rgba(240,92,92,.1);color:var(--red-text)}
 /* ── RESTORE BANNER ── */
-.restore-banner{display:none;align-items:center;gap:.6rem;padding:.45rem 1.25rem;background:rgba(240,180,41,.09);border-bottom:1px solid rgba(240,180,41,.25);font-size:.72rem;color:var(--yellow);flex-shrink:0;flex-wrap:wrap}
+.restore-banner{display:none;align-items:center;gap:.6rem;padding:.45rem 1.25rem;background:rgba(240,180,41,.09);border-bottom:1px solid rgba(240,180,41,.25);font-size:.72rem;color:var(--yellow-text);flex-shrink:0;flex-wrap:wrap}
 .restore-banner span{flex:1}
  .backup-toolbar{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;padding:.35rem 1rem;background:var(--bg2);border-bottom:1px solid var(--border);font-size:.68rem;color:var(--text3)}
  .backup-toolbar .backup-status{flex:1;min-width:180px}
  .backup-toolbar button,.backup-toolbar label{font:inherit;font-weight:700;padding:.25rem .55rem;border:1px solid var(--border2);border-radius:5px;background:var(--bg3);color:var(--text2);cursor:pointer}
+ #backupDownloadBtn{min-height:26px}
  .backup-toolbar button:hover,.backup-toolbar label:hover{border-color:var(--accent);color:var(--text)}
- .backup-toolbar .backup-status.warn{color:var(--red)}
+ .backup-toolbar .backup-status.warn{color:var(--red-text)}
 .restore-btn{padding:.24rem .6rem;font-size:.68rem;font-weight:700;font-family:var(--font);border:none;border-radius:5px;cursor:pointer}
 .restore-btn.yes{background:var(--yellow);color:#1a0e00}
 .restore-btn.yes:hover{background:var(--yellow2)}
-.restore-btn.no{background:rgba(240,92,92,.15);border:1px solid rgba(240,92,92,.35);color:var(--red)}
+.restore-btn.no{background:rgba(240,92,92,.15);border:1px solid rgba(240,92,92,.35);color:var(--red-text)}
 .restore-btn.no:hover{background:rgba(240,92,92,.25)}
 /* ── FIREBASE MODAL ── */
 .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:300;display:none;align-items:center;justify-content:center;padding:1rem}
@@ -242,11 +254,11 @@ tr:hover .del-btn{opacity:.7}
 .modal-btn{padding:.36rem .75rem;font-size:.73rem;font-weight:600;font-family:var(--font);border:none;border-radius:7px;cursor:pointer;transition:all .15s}
 .modal-btn.save{background:var(--accent);color:#fff}.modal-btn.save:hover{background:var(--accent2)}
 .modal-btn.cancel{background:var(--bg4);color:var(--text2)}.modal-btn.cancel:hover{background:var(--bg3)}
-.modal-btn.danger{background:rgba(240,92,92,.15);border:1px solid var(--red2);color:var(--red)}.modal-btn.danger:hover{background:rgba(240,92,92,.25)}
+.modal-btn.danger{background:rgba(240,92,92,.15);border:1px solid var(--red2);color:var(--red-text)}.modal-btn.danger:hover{background:rgba(240,92,92,.25)}
 .fb-status{font-size:.68rem;padding:.3rem .55rem;border-radius:6px;background:var(--bg3);border:1px solid var(--border);color:var(--text3)}
-.fb-status.ok{background:rgba(52,199,138,.08);border-color:var(--green2);color:var(--green)}
-.fb-status.err{background:rgba(240,92,92,.08);border-color:var(--red2);color:var(--red)}
-.fb-status.loading{color:var(--yellow)}
+.fb-status.ok{background:rgba(52,199,138,.08);border-color:var(--green2);color:var(--green-text)}
+.fb-status.err{background:rgba(240,92,92,.08);border-color:var(--red2);color:var(--red-text)}
+.fb-status.loading{color:var(--yellow-text)}
 /* ── MONITOR PANEL ── */
 .monitor-panel{display:none;position:absolute;inset:0;background:var(--bg);flex-direction:column;overflow:hidden;z-index:10}
 .monitor-panel.open{display:flex}
@@ -291,11 +303,11 @@ tr:hover .del-btn{opacity:.7}
 .decl-upload-btn{padding:.32rem .6rem;font-size:.72rem;font-weight:600;font-family:var(--font);background:var(--bg3);border:1px solid var(--border2);color:var(--text2);border-radius:6px;cursor:pointer;position:relative;overflow:hidden;transition:all .15s;white-space:nowrap;display:inline-block}
 .decl-upload-btn:hover{border-color:var(--accent);color:var(--text)}
 .decl-upload-btn input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}
-.decl-upload-btn.loaded{background:rgba(52,199,138,.1);border-color:var(--green2);color:var(--green)}
+.decl-upload-btn.loaded{background:rgba(52,199,138,.1);border-color:var(--green2);color:var(--green-text)}
 .decl-use-rows-btn{padding:.32rem .6rem;font-size:.71rem;font-weight:600;font-family:var(--font);background:var(--bg3);border:1px solid var(--border2);color:var(--text2);border-radius:6px;cursor:pointer;transition:all .15s;white-space:nowrap}
 .decl-use-rows-btn:disabled{opacity:.35;cursor:not-allowed}
-.decl-use-az:hover:not(:disabled){background:rgba(96,165,250,.15);border-color:var(--az);color:var(--az)}
-.decl-use-ev:hover:not(:disabled){background:rgba(74,222,128,.12);border-color:var(--ev);color:var(--ev)}
+.decl-use-az:hover:not(:disabled){background:rgba(96,165,250,.15);border-color:var(--az-text);color:var(--az-text)}
+.decl-use-ev:hover:not(:disabled){background:rgba(74,222,128,.12);border-color:var(--ev-text);color:var(--ev-text)}
 .decl-gen-btn{padding:.32rem .65rem;font-size:.72rem;font-weight:700;font-family:var(--font);border:none;border-radius:6px;cursor:pointer;transition:all .15s;white-space:nowrap}
 .decl-gen-btn:disabled{opacity:.35;cursor:not-allowed}
 .decl-gen-az{background:var(--az);color:#051020}.decl-gen-az:hover:not(:disabled){background:#3b8eea}
@@ -303,8 +315,8 @@ tr:hover .del-btn{opacity:.7}
 .decl-dl-btn{padding:.32rem .65rem;font-size:.72rem;font-weight:700;font-family:var(--font);background:var(--green);border:none;color:#0a1f14;border-radius:6px;cursor:pointer;transition:all .15s;display:none;white-space:nowrap}
 .decl-dl-btn:hover{background:var(--green2)}
 .decl-status{font-size:.67rem;color:var(--text3);padding:.2rem .5rem;background:var(--bg3);border-radius:5px;border:1px solid var(--border);overflow:hidden;text-overflow:ellipsis}
-.decl-status.ok{color:var(--green);border-color:var(--green2);background:rgba(52,199,138,.06)}
-.decl-status.err{color:var(--red);border-color:var(--red2);background:rgba(240,92,92,.06)}
+.decl-status.ok{color:var(--green-text);border-color:var(--green2);background:rgba(52,199,138,.06)}
+.decl-status.err{color:var(--red-text);border-color:var(--red2);background:rgba(240,92,92,.06)}
  .decl-unified-toolbar{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:.8rem;flex-wrap:wrap;padding:.65rem 1rem;background:var(--bg2);border-bottom:1px solid var(--border)}
  .decl-unified-title{font-size:.72rem;font-weight:700;color:var(--text2);letter-spacing:.03em}
  .decl-unified-actions{display:flex;align-items:center;justify-content:flex-end;gap:.5rem;flex-wrap:wrap}
@@ -314,14 +326,14 @@ tr:hover .del-btn{opacity:.7}
 .decl-pdf-divider{width:1px;flex-shrink:0;background:var(--border)}
 .decl-pdf-col{flex:1;min-width:0;overflow:hidden;position:relative;background:#525659;min-height:0}
 .decl-pdf-col iframe{position:absolute;inset:0;width:100%;height:100%;border:none;display:block}
-.decl-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6rem;color:#aaa}
+.decl-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6rem;color:#d6d6d6}
 .decl-empty-icon{font-size:2.5rem;opacity:.35}
 .decl-empty-text{font-size:.8rem}
 /* ── ETIQUETAS SHOPEE (ZPL térmico → impressão 10×15) ── */
 .sh-etiq-bar{flex-shrink:0;width:100%;background:var(--bg2);border-bottom:2px solid var(--border);padding:.55rem 1rem;display:flex;flex-direction:column;gap:.4rem}
-.sh-etiq-bar .decl-ctrl-title{color:var(--sh)}
+.sh-etiq-bar .decl-ctrl-title{color:var(--sh-text)}
 .decl-gen-sh{background:var(--sh);color:#1f0a00}.decl-gen-sh:hover:not(:disabled){background:#ea6a0c}
-.sh-etiq-link{font-size:.72rem;font-weight:600;color:var(--sh);text-decoration:none;white-space:nowrap}
+.sh-etiq-link{font-size:.72rem;font-weight:600;color:var(--sh-text);text-decoration:none;white-space:nowrap}
 .sh-etiq-link:hover{text-decoration:underline}
 .sh-etiq-pick{font-size:.72rem;color:var(--text2)}
 .sh-etiq-pick summary{cursor:pointer;font-weight:600}
@@ -330,7 +342,7 @@ tr:hover .del-btn{opacity:.7}
 #tab-etiq-shml{overflow:auto}
 .sh-etiq-results{display:flex;flex-wrap:wrap;gap:.5rem;align-content:flex-start}
 .sh-etiq-res{display:flex;align-items:center;gap:.45rem;font-size:.7rem;padding:.25rem .45rem;border:1px solid var(--border);border-radius:6px;background:var(--bg3)}
-.sh-etiq-res.ok{border-color:var(--green2)}.sh-etiq-res.err{border-color:var(--red2);color:var(--red)}
+.sh-etiq-res.ok{border-color:var(--green2)}.sh-etiq-res.err{border-color:var(--red2);color:var(--red-text)}
 .sh-etiq-res img{height:150px;width:auto;background:#fff;border:1px solid var(--border);image-rendering:pixelated}
 </style>
 </head>
@@ -340,12 +352,12 @@ tr:hover .del-btn{opacity:.7}
 <aside class="sidebar">
   <div class="sidebar-header">
     <div class="logo">📦</div>
-    <div><div class="sidebar-title">Processador</div><div class="sidebar-version">v14.1 · Testes · Auto-detect</div></div>
+    <div><div class="sidebar-title">Processador</div><div class="sidebar-version">v15.1 · Testes · Auto-detect</div></div>
     <div class="header-actions">
-      <button class="icon-btn" id="darkToggle" title="Tema">🌙</button>
-      <button class="icon-btn" id="fbConfigBtn" title="Configurar Firebase (Separação Online)">🔥</button>
-      <button class="icon-btn" id="openSitesBtn" title="Abrir painéis">🔗</button>
-      <button class="icon-btn" id="openSheetsBtn" title="Abrir exportações">📊</button>
+      <button class="icon-btn" id="darkToggle" title="Tema" aria-label="Tema">🌙</button>
+      <button class="icon-btn" id="fbConfigBtn" title="Configurar Firebase (Separação Online)" aria-label="Configurar Firebase (Separação Online)">🔥</button>
+      <button class="icon-btn" id="openSitesBtn" title="Abrir painéis" aria-label="Abrir painéis">🔗</button>
+      <button class="icon-btn" id="openSheetsBtn" title="Abrir exportações" aria-label="Abrir exportações">📊</button>
     </div>
   </div>
 
@@ -369,7 +381,7 @@ tr:hover .del-btn{opacity:.7}
     <div class="universal-log" id="universalLog"></div>
     <div style="margin-top:10px">
       <button type="button" id="apiOrdersOpen" class="upload-btn" style="width:100%;cursor:pointer;background:var(--accent);color:#fff;border:0">📥 Buscar e importar pedidos</button>
-      <div id="apiOrdersStatus" class="sku-status" style="margin-top:6px">Shopee · Mercado Livre · Nuvemshop</div>
+      <div id="apiOrdersStatus" class="sku-status" style="margin-top:6px">Shopee · Mercado Livre · Nuvemshop · Amazon</div>
     </div>
   </div>
 
@@ -385,7 +397,7 @@ tr:hover .del-btn{opacity:.7}
         <div class="mkt-actions">
           <label class="upload-mkt-btn">+ Arquivo<input type="file" id="shopeeFileInput" accept=".csv,.xlsx,.xls" multiple></label>
           <button class="copy-mkt-btn" data-plat="SH">Copiar</button>
-          <button class="clear-mkt-btn" data-plat="SH" title="Limpar Shopee">✕</button>
+          <button class="clear-mkt-btn" data-plat="SH" title="Limpar Shopee" aria-label="Limpar Shopee">✕</button>
         </div>
         <div class="mkt-count" id="count-SH"></div>
       </div>
@@ -398,7 +410,7 @@ tr:hover .del-btn{opacity:.7}
         <div class="mkt-actions">
           <label class="upload-mkt-btn">+ Arquivo<input type="file" id="mercadolivreFileInput" accept=".csv,.xlsx,.xls" multiple></label>
           <button class="copy-mkt-btn" data-plat="ML">Copiar</button>
-          <button class="clear-mkt-btn" data-plat="ML" title="Limpar ML">✕</button>
+          <button class="clear-mkt-btn" data-plat="ML" title="Limpar ML" aria-label="Limpar ML">✕</button>
         </div>
         <div class="mkt-count" id="count-ML"></div>
       </div>
@@ -411,7 +423,7 @@ tr:hover .del-btn{opacity:.7}
         <div class="mkt-actions">
           <label class="upload-mkt-btn">+ Arquivo<input type="file" id="amazonFileInput" accept=".csv,.xlsx,.xls,.txt" multiple></label>
           <button class="copy-mkt-btn" data-plat="AZ">Copiar</button>
-          <button class="clear-mkt-btn" data-plat="AZ" title="Limpar Amazon">✕</button>
+          <button class="clear-mkt-btn" data-plat="AZ" title="Limpar Amazon" aria-label="Limpar Amazon">✕</button>
         </div>
         <div class="mkt-count" id="count-AZ"></div>
       </div>
@@ -424,7 +436,7 @@ tr:hover .del-btn{opacity:.7}
         <div class="mkt-actions">
           <label class="upload-mkt-btn">+ Arquivo<input type="file" id="estanteFileInput" accept=".csv,.xlsx,.xls" multiple></label>
           <button class="copy-mkt-btn" data-plat="EV">Copiar</button>
-          <button class="clear-mkt-btn" data-plat="EV" title="Limpar Estante Virtual">✕</button>
+          <button class="clear-mkt-btn" data-plat="EV" title="Limpar Estante Virtual" aria-label="Limpar Estante Virtual">✕</button>
         </div>
         <div class="mkt-count" id="count-EV"></div>
       </div>
@@ -453,11 +465,11 @@ tr:hover .del-btn{opacity:.7}
   </div>
 
   <!-- ── NAVEGAÇÃO DE ABAS ── -->
-  <div class="tab-nav">
-    <button class="tab-btn active" data-tab="pedidos">📦 Pedidos</button>
-    <button class="tab-btn" data-tab="declaracoes">📄 Declarações</button>
-    <button class="tab-btn" data-tab="etiquetas">🏷️ Etiquetas</button>
-    <button class="tab-btn" data-tab="etiq-shml">🏷️ Etiquetas SH · ML</button>
+  <div class="tab-nav" role="tablist">
+    <button class="tab-btn active" role="tab" aria-selected="true" data-tab="pedidos">📦 Pedidos</button>
+    <button class="tab-btn" role="tab" aria-selected="false" data-tab="declaracoes">📄 Declarações</button>
+    <button class="tab-btn" role="tab" aria-selected="false" data-tab="etiquetas">🏷️ Etiquetas</button>
+    <button class="tab-btn" role="tab" aria-selected="false" data-tab="etiq-shml">🏷️ Etiquetas SH · ML</button>
   </div>
 
   <!-- ════ ABA PEDIDOS ════ -->
@@ -528,7 +540,7 @@ tr:hover .del-btn{opacity:.7}
     </div>
     <div class="decl-controls-bar">
       <div class="decl-ctrl-col">
-        <div class="decl-ctrl-title" style="color:var(--az)">🔵 Amazon</div>
+        <div class="decl-ctrl-title" style="color:var(--az-text)">🔵 Amazon</div>
         <div class="decl-ctrl-actions">
           <label class="decl-upload-btn" id="declAzLabel">
             📂 Planilha
@@ -545,7 +557,7 @@ tr:hover .del-btn{opacity:.7}
       </div>
       <div class="decl-ctrl-divider"></div>
       <div class="decl-ctrl-col">
-        <div class="decl-ctrl-title" style="color:var(--ev)">🟢 Estante Virtual</div>
+        <div class="decl-ctrl-title" style="color:var(--ev-text)">🟢 Estante Virtual</div>
         <div class="decl-ctrl-actions">
           <label class="decl-upload-btn" id="declEvLabel">
             📂 Planilha
@@ -585,7 +597,7 @@ tr:hover .del-btn{opacity:.7}
     </div>
     <div class="decl-controls-bar">
       <div class="decl-ctrl-col">
-        <div class="decl-ctrl-title" style="color:var(--az)">🔵 Amazon</div>
+        <div class="decl-ctrl-title" style="color:var(--az-text)">🔵 Amazon</div>
         <div class="decl-ctrl-actions">
           <label class="decl-upload-btn" id="etiqAzLabel">
             📂 Planilha
@@ -604,7 +616,7 @@ tr:hover .del-btn{opacity:.7}
       </div>
       <div class="decl-ctrl-divider"></div>
       <div class="decl-ctrl-col">
-        <div class="decl-ctrl-title" style="color:var(--ev)">🟢 Estante Virtual</div>
+        <div class="decl-ctrl-title" style="color:var(--ev-text)">🟢 Estante Virtual</div>
         <div class="decl-ctrl-actions">
           <label class="decl-upload-btn" id="etiqEvLabel">
             📂 Planilha
@@ -653,7 +665,7 @@ tr:hover .del-btn{opacity:.7}
       <div class="sh-etiq-results" id="shEtiqResults"></div>
     </div>
     <div class="sh-etiq-bar ml-etiq-bar">
-      <div class="decl-ctrl-title" style="color:var(--ml)">🟡 Mercado Livre — etiqueta 10×15</div>
+      <div class="decl-ctrl-title" style="color:var(--ml-text)">🟡 Mercado Livre — etiqueta 10×15</div>
       <span class="decl-status">Em preparação: primeiro vamos testar a etiqueta do Mercado Envios com um pedido real.</span>
     </div>
   </div> <!-- /tab-etiq-shml -->
@@ -672,7 +684,7 @@ tr:hover .del-btn{opacity:.7}
       <button class="action-btn btn-green" id="pickPrintBtn">🖨 Imprimir</button>
       <button class="action-btn btn-accent" id="pickShareBtn">📤 Gerar Arquivo</button>
       <button class="action-btn" id="pickPublishBtn" style="background:rgba(249,115,22,.18);border:1px solid rgba(249,115,22,.4);color:#f97316">🔥 Publicar Online</button>
-      <button class="action-btn" id="pickMonitorBtn" style="background:rgba(52,199,138,.12);border:1px solid rgba(52,199,138,.35);color:var(--green);display:none">📡 Monitor</button>
+      <button class="action-btn" id="pickMonitorBtn" style="background:rgba(52,199,138,.12);border:1px solid rgba(52,199,138,.35);color:var(--green-text);display:none">📡 Monitor</button>
       <button class="action-btn btn-red" id="pickCloseBtn">✕ Fechar</button>
     </div>
   </div>
@@ -684,7 +696,7 @@ tr:hover .del-btn{opacity:.7}
         <span class="monitor-live-dot" id="monitorDot"></span>
         <span style="font-size:.65rem;color:var(--text3)" id="monitorLastUpdate">Aguardando dados…</span>
       </div>
-      <button class="action-btn" id="monitorEndSessionBtn" title="Apaga os dados da sessão no Firebase (nome, endereço, itens) — encerra o acesso pelo link" style="padding:.3rem .6rem;font-size:.68rem;background:rgba(240,92,92,.12);border:1px solid rgba(240,92,92,.35);color:var(--red)">🗑 Encerrar sessão</button>
+      <button class="action-btn" id="monitorEndSessionBtn" title="Apaga os dados da sessão no Firebase (nome, endereço, itens) — encerra o acesso pelo link" style="padding:.3rem .6rem;font-size:.68rem;background:rgba(240,92,92,.12);border:1px solid rgba(240,92,92,.35);color:var(--red-text)">🗑 Encerrar sessão</button>
       <button class="action-btn btn-red" id="monitorCloseBtn" style="padding:.3rem .6rem;font-size:.68rem">✕ Fechar</button>
     </div>
     <div class="monitor-body" id="monitorBody">
@@ -738,7 +750,7 @@ tr:hover .del-btn{opacity:.7}
   </div>
 </div>
 
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="toast-undo" id="toastUndo"><span id="toastUndoMsg"></span><button id="toastUndoBtn">Desfazer</button></div>
 
 <script>
@@ -747,6 +759,10 @@ document.addEventListener('DOMContentLoaded', () => {
   let skuMap = new Map(), allRows = [], activeFilter = 'ALL', searchQuery = '', sortCol = -1, sortDir = 1;
 
   const fmt = v => { if (v===''||v==null) return ''; const n=typeof v==='string'?parseFloat(v.replace(',','.')):Number(v); return isNaN(n)?String(v):n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); };
+  // Escapa qualquer valor vindo de pedidos (API ou arquivo) antes de entrar em
+  // innerHTML/innerHTML de atributo — função única pro arquivo todo (antes
+  // só existia apiEsc, declarada mais abaixo e usada só na janela da API).
+  const esc = v => String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const parseMoney = v => {
     if (v === '' || v == null) return 0;
     if (typeof v === 'number') return v;
@@ -1111,7 +1127,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const panel=document.getElementById('dupPanel');
     if(!groups.length){panel.classList.remove('visible');return;}
     panel.classList.add('visible');
-    panel.innerHTML=`<strong>⚠ ${groups.length} duplicata(s):</strong> `+groups.slice(0,5).map(g=>`<span style="background:rgba(248,113,113,.12);padding:2px 6px;border-radius:4px;font-family:var(--mono);font-size:.65rem">[${g.type}] ${g.ids.join(' × ')}</span>`).join(' ')+(groups.length>5?`<span>…+${groups.length-5}</span>`:'');
+    panel.innerHTML=`<strong>⚠ ${groups.length} duplicata(s):</strong> `+groups.slice(0,5).map(g=>`<span style="background:rgba(248,113,113,.12);padding:2px 6px;border-radius:4px;font-family:var(--mono);font-size:.65rem">[${esc(g.type)}] ${g.ids.map(esc).join(' × ')}</span>`).join(' ')+(groups.length>5?`<span>…+${groups.length-5}</span>`:'');
   }
 
   function updateStats() {
@@ -1149,26 +1165,27 @@ document.addEventListener('DOMContentLoaded', () => {
       const dupIcon=d.isDup?`<span class="dup-icon" title="Possível duplicata">⚠</span>`:'';
       const siteCls={SH:'site-sh',ML:'site-ml',AZ:'site-az',EV:'site-ev',NS:'site-ns'}[d.site]||'';
       const liqVal=d.liq!=null?fmt(d.liq):''; const liqClass=d.liq!=null?(d.liq>=0?'num-pos':'num-neg'):'';
-      const nomeParts=d.nome.split('\n');
-      const nomeHtml=nomeParts.length>1?nomeParts.map((n,i)=>i<nomeParts.length-1?`${n}<span class="nome-sep">;</span>`:n).join(''):d.nome;
-      const skuLines=d.sku.split('\n'); let skuHtml='';
+      const nomeParts=d.nome.split('\n').map(esc);
+      const nomeHtml=nomeParts.length>1?nomeParts.map((n,i)=>i<nomeParts.length-1?`${n}<span class="nome-sep">;</span>`:n).join(''):nomeParts[0];
+      const skuLines=d.sku.split('\n').map(esc); let skuHtml='';
       if(skuLines.length>1&&skuLines[0].startsWith('COM ')) { skuHtml=`<span class="sku-count">${skuLines[0]}</span>`+skuLines.slice(1).join('<br>'); }
       else { skuHtml=skuLines.join('<br>'); }
+      const idEsc=esc(d.id), orderSuffix=d.orderNumber!=null&&d.site==='NS' ? ' - #'+esc(d.orderNumber) : '';
       tr.innerHTML=`
         <td style="padding:0 .3rem;text-align:center"><span class="drag-handle" title="Arrastar para reordenar">⠿</span></td>
-        <td><span class="site-badge ${siteCls}">${dupIcon}${d.site}</span></td>
-        <td class="id-cell" title="${d.id}${d.orderNumber!=null&&d.site==='NS' ? ' - #'+d.orderNumber : ''}" data-copyid="${d.id}">${d.id}${d.orderNumber!=null&&d.site==='NS' ? ' - #'+d.orderNumber : ''}</td>
+        <td><span class="site-badge ${siteCls}">${dupIcon}${esc(d.site)}</span></td>
+        <td class="id-cell" title="${idEsc}${orderSuffix}" data-copyid="${idEsc}">${idEsc}${orderSuffix}</td>
         <td class="num-cell editable" data-field="prod" contenteditable="false">${fmt(d.prod)}</td>
         <td class="num-cell editable" data-field="frete" contenteditable="false">${fmt(d.frete)}</td>
         <td class="num-cell editable" data-field="total" contenteditable="false">${fmt(d.total)}</td>
         <td class="nome-cell editable" data-field="nome" contenteditable="false">${nomeHtml}</td>
-        <td class="editable" style="font-size:.67rem;color:var(--text3);white-space:nowrap" data-field="status" contenteditable="false">${d.status}</td>
-        <td style="font-family:var(--mono);font-size:.67rem;color:var(--text3);white-space:nowrap">${d.cod}</td>
+        <td class="editable" style="font-size:.67rem;color:var(--text3);white-space:nowrap" data-field="status" contenteditable="false">${esc(d.status)}</td>
+        <td style="font-family:var(--mono);font-size:.67rem;color:var(--text3);white-space:nowrap">${esc(d.cod)}</td>
         <td class="sku-cell editable" data-field="sku" contenteditable="false">${skuHtml}</td>
         <td class="num-cell liq-cell ${liqClass} editable" data-field="liq" contenteditable="false">${liqVal}</td>
         <td class="num-cell comm-cell">${d.comm!=null?fmt(d.comm):''}</td>
         <td class="num-cell comm-cell">${d.commPct!=null?d.commPct.toFixed(1)+'%':''}</td>
-        <td style="padding:0 .2rem;text-align:center"><button class="del-btn" title="Remover linha">✕</button></td>`;
+        <td style="padding:0 .2rem;text-align:center"><button class="del-btn" title="Remover linha" aria-label="Remover linha">✕</button></td>`;
       const idCell=tr.querySelector('.id-cell[data-copyid]');
       if(idCell) { idCell.addEventListener('click',()=>{ const val=idCell.dataset.copyid; navigator.clipboard.writeText(val).then(()=>{ idCell.classList.add('copied'); const orig=idCell.textContent; idCell.textContent='✓ Copiado!'; setTimeout(()=>{ idCell.textContent=orig; idCell.classList.remove('copied'); },1800); }); }); }
       tr.querySelectorAll('td.editable').forEach(td=>{
@@ -1455,7 +1472,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function updateAvgComm() {
     const section=document.getElementById('avgSection'),grid=document.getElementById('avgGrid');
-    const cfg=[{id:'SH',label:'Shopee',color:'var(--sh)'},{id:'ML',label:'Mercado Livre',color:'var(--ml)'},{id:'AZ',label:'Amazon',color:'var(--az)'}];
+    const cfg=[{id:'SH',label:'Shopee',color:'var(--sh-text)'},{id:'ML',label:'Mercado Livre',color:'var(--ml-text)'},{id:'AZ',label:'Amazon',color:'var(--az-text)'}];
     let hasAny=false;
     const items=cfg.map(p=>{ const rows=allRows.filter(r=>r.site===p.id&&r.commPct!=null); if(!rows.length)return null; hasAny=true; const avg=rows.reduce((s,r)=>s+r.commPct,0)/rows.length; return `<div class="comm-item"><label style="color:${p.color}">${p.label}</label><div class="comm-input-wrap"><input type="text" readonly value="${avg.toFixed(1)}" style="cursor:default;pointer-events:none"><span>%</span></div></div>`; }).filter(Boolean);
     section.style.display=hasAny?'block':'none'; grid.innerHTML=items.join('');
@@ -1484,9 +1501,10 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   document.querySelectorAll('.tab-btn').forEach(btn=>{
     btn.onclick=()=>{
-      document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b=>{b.classList.remove('active');b.setAttribute('aria-selected','false');});
       document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
       btn.classList.add('active');
+      btn.setAttribute('aria-selected','true');
       document.getElementById('tab-'+btn.dataset.tab).classList.add('active');
       if(btn.dataset.tab==='pedidos'){autoDocsStarted.declaracoes=false;autoDocsStarted.etiquetas=false;}
       if(btn.dataset.tab==='declaracoes'||btn.dataset.tab==='etiquetas') autoGenerateDocuments(btn.dataset.tab);
@@ -1641,7 +1659,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const groupEl=document.createElement('li'); groupEl.className='pick-group';
         const shortId=group.id.length>20?group.id.substring(0,20)+'…':group.id;
         const multiTag=group.qtd>1?`<span class="pick-group-badge">${group.qtd} itens</span>`:'';
-        groupEl.innerHTML=`<div class="pick-group-header"><span class="pick-order-id">Pedido ${shortId}</span>${multiTag}</div>`;
+        groupEl.innerHTML=`<div class="pick-group-header"><span class="pick-order-id">Pedido ${esc(shortId)}</span>${multiTag}</div>`;
         group.itens.forEach(item=>{
           const hasLoc=item.loc&&item.loc!=='S/ SKU'&&item.loc!=='';
           const li=document.createElement('div'); li.className='pick-item';
@@ -2154,7 +2172,10 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const now = new Date();
       const sessionId = 'sess_' + Date.now();
-      const colorMap = {SH:'#f97316',ML:'#facc15',AZ:'#60a5fa',EV:'#4ade80',NS:'#8b5cf6'};
+      // Usa as variáveis de TEXTO (ver :root/body.light) — este painel roda dentro do
+      // próprio index4.html (quem abre o link da sessão carrega a mesma página), então
+      // herda o tema claro/escuro de quem está vendo e precisa do mesmo contraste.
+      const colorMap = {SH:'var(--sh-text)',ML:'var(--ml-text)',AZ:'var(--az-text)',EV:'var(--ev-text)',NS:'var(--ns-text)'};
       const labelMap = {SH:'Shopee',ML:'Mercado Livre',AZ:'Amazon',EV:'Estante Virtual',NS:'Nuvemshop'};
       const sitesData = [];
       ['SH','ML','AZ','EV','NS'].forEach(s => {
@@ -2273,8 +2294,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const item = document.createElement('div');
             item.className = 'monitor-item' + (done ? ' done' : '');
             item.innerHTML = '<div class="monitor-check ' + (done ? 'done' : 'pending') + '">' + (done ? '\u2713' : '') + '</div>' +
-              '<span class="monitor-item-nome">' + it.nome + '</span>' +
-              (it.loc ? '<span style="font-size:.62rem;font-family:var(--mono);color:var(--accent)">' + it.loc + '</span>' : '');
+              '<span class="monitor-item-nome">' + esc(it.nome) + '</span>' +
+              (it.loc ? '<span style="font-size:.62rem;font-family:var(--mono);color:var(--accent)">' + esc(it.loc) + '</span>' : '');
             block.appendChild(item);
           });
         });
@@ -2289,17 +2310,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const sites = ['SH','ML','AZ','EV','NS'];
     const labels = {SH:'Shopee',ML:'Mercado Livre',AZ:'Amazon',EV:'Estante Virtual',NS:'Nuvemshop'};
     const colors = {SH:'#f97316',ML:'#facc15',AZ:'#60a5fa',EV:'#4ade80',NS:'#8b5cf6'};
-    let html = '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Separação ' + new Date().toLocaleDateString('pt-BR') + '</title><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:sans-serif;background:#0f1117;color:#e8edf5;padding:1rem}h1{font-size:1rem;margin-bottom:1rem;color:#8899bb}.site{background:#161b27;border:1px solid #2a3347;border-radius:10px;margin-bottom:1rem;overflow:hidden}.site-hdr{padding:.5rem .8rem;display:flex;align-items:center;gap:.5rem;background:#1e2535;font-size:.8rem;font-weight:700}.group{border-top:1px solid #2a3347}.group-hdr{padding:.25rem .8rem;font-size:.58rem;font-family:monospace;color:#4f617a}.item{padding:.35rem .8rem .35rem 1.5rem;display:flex;align-items:flex-start;gap:.5rem;border-top:1px solid rgba(255,255,255,.04);cursor:pointer}.item.done{opacity:.35}.item.done .nome{text-decoration:line-through}.check{width:14px;height:14px;border:2px solid #344060;border-radius:3px;flex-shrink:0;margin-top:2px;display:flex;align-items:center;justify-content:center;font-size:.6rem}.item.done .check{background:#34c78a;border-color:#34c78a}.nome{font-size:.75rem;flex:1}.loc{font-size:.62rem;font-family:monospace;color:#4f8ef7;padding-top:1px}</style></head><body>';
+    let html = '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Separação ' + new Date().toLocaleDateString('pt-BR') + '</title><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:sans-serif;background:#0f1117;color:#e8edf5;padding:1rem}h1{font-size:1rem;margin-bottom:1rem;color:#8899bb}.site{background:#161b27;border:1px solid #2a3347;border-radius:10px;margin-bottom:1rem;overflow:hidden}.site-hdr{padding:.5rem .8rem;display:flex;align-items:center;gap:.5rem;background:#1e2535;font-size:.8rem;font-weight:700}.group{border-top:1px solid #2a3347}.group-hdr{padding:.25rem .8rem;font-size:.58rem;font-family:monospace;color:#8a9bb8}.item{padding:.35rem .8rem .35rem 1.5rem;display:flex;align-items:flex-start;gap:.5rem;border-top:1px solid rgba(255,255,255,.04);cursor:pointer}.item.done{opacity:.35}.item.done .nome{text-decoration:line-through}.check{width:14px;height:14px;border:2px solid #344060;border-radius:3px;flex-shrink:0;margin-top:2px;display:flex;align-items:center;justify-content:center;font-size:.6rem}.item.done .check{background:#34c78a;border-color:#34c78a}.nome{font-size:.75rem;flex:1}.loc{font-size:.62rem;font-family:monospace;color:#4f8ef7;padding-top:1px}</style></head><body>';
     html += '<h1>\ud83d\udccb Lista de Separação &mdash; ' + new Date().toLocaleDateString('pt-BR') + ' &mdash; ' + allRows.length + ' pedidos</h1>';
     sites.forEach(s => {
       const rows = allRows.filter(r => r.site === s); if (!rows.length) return;
       const groups = extractPickGroups(rows);
-      html += '<div class="site"><div class="site-hdr"><span style="background:rgba(255,255,255,.07);color:' + colors[s] + ';padding:2px 5px;border-radius:4px;font-size:.62rem">' + s + '</span><span style="color:' + colors[s] + '">' + labels[s] + '</span><span style="margin-left:auto;font-size:.65rem;color:#4f617a">' + rows.length + ' pedidos</span></div>';
+      html += '<div class="site"><div class="site-hdr"><span style="background:rgba(255,255,255,.07);color:' + colors[s] + ';padding:2px 5px;border-radius:4px;font-size:.62rem">' + s + '</span><span style="color:' + colors[s] + '">' + labels[s] + '</span><span style="margin-left:auto;font-size:.65rem;color:#8a9bb8">' + rows.length + ' pedidos</span></div>';
       groups.forEach(g => {
-        html += '<div class="group"><div class="group-hdr">Pedido ' + g.id + '</div>';
+        html += '<div class="group"><div class="group-hdr">Pedido ' + esc(g.id) + '</div>';
         g.itens.forEach(it => {
           const hasLoc = it.loc && it.loc !== 'S/ SKU' && it.loc !== '';
-          html += '<div class="item" onclick="this.classList.toggle(\'done\');this.querySelector(\'.check\').textContent=this.classList.contains(\'done\')?\'✓\':\'\'"><div class="check"></div><div style="flex:1"><div class="nome">' + it.nome + '</div>' + (hasLoc ? '<div class="loc">' + it.loc + '</div>' : '') + '</div></div>';
+          html += '<div class="item" onclick="this.classList.toggle(\'done\');this.querySelector(\'.check\').textContent=this.classList.contains(\'done\')?\'✓\':\'\'"><div class="check"></div><div style="flex:1"><div class="nome">' + esc(it.nome) + '</div>' + (hasLoc ? '<div class="loc">' + esc(it.loc) + '</div>' : '') + '</div></div>';
         });
         html += '</div>';
       });
@@ -2314,18 +2335,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ── PEDIDOS VIA API (somente prévia nesta etapa) ──
   const API_PROXY='/integrador';
+  // Canais que o painel já sabe importar. Um pedido de canal fora daqui (ex:
+  // EV, quando o receptor da Estante Virtual for ligado no backend) não pode
+  // virar "novo" elegível — fica desabilitado e com estado próprio, em vez de
+  // aparecer marcado e depois ser descartado em silêncio em apiImportSelected.
+  const API_IMPORT_SITES=['SH','ML','NS','AZ'];
   let apiPreviewOrders=[];
-  function apiEsc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
   function apiOpenLogin(){
     window.open(API_PROXY+'/login?next='+encodeURIComponent('/integrador/orders/preview'),'_blank','noopener');
+  }
+  function apiCloseModal(){
+    const modal=document.getElementById('apiOrdersModal');if(!modal)return;
+    modal.style.display='none';
+    document.getElementById('apiOrdersOpen')?.focus();
   }
   function apiEnsureModal(){
     if(document.getElementById('apiOrdersModal'))return;
     const el=document.createElement('div');el.id='apiOrdersModal';
     el.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.16);backdrop-filter:blur(1px);-webkit-backdrop-filter:blur(1px);z-index:99999;display:none;align-items:center;justify-content:center;padding:16px';
-    el.innerHTML=`<section style="background:#fff;color:#172033;width:min(520px,100%);max-height:80vh;overflow:auto;border:1px solid #dbe3ef;border-radius:16px;padding:20px;box-shadow:0 18px 55px rgba(15,23,42,.18)">
+    el.innerHTML=`<section role="dialog" aria-modal="true" aria-labelledby="apiOrdersTitle" style="background:#fff;color:#172033;width:min(520px,100%);max-height:80vh;overflow:auto;border:1px solid #dbe3ef;border-radius:16px;padding:20px;box-shadow:0 18px 55px rgba(15,23,42,.18)">
       <style>#apiOrdersModal #apiDailySchedule,#apiOrdersModal #apiOrdersSummary,#apiOrdersModal table,#apiOrdersModal #apiOrdersSelectAll,#apiOrdersModal #apiOrdersRefresh,#apiOrdersModal footer,#apiOrdersModal>section>div:nth-of-type(3){display:none!important}#apiOrdersModal #apiOrdersFeedback{background:#f1f6ff!important;color:#24436e!important;border:1px solid #d8e6fb;padding:14px!important}#apiOrdersModal #apiOrdersMeta{color:#64748b;opacity:1!important}#apiOrdersModal h2{color:#172033}#apiOrdersModal .icon-btn{background:#f1f5f9;color:#334155;border:1px solid #dbe3ef}</style>
-      <header style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><h2 style="margin:0;font-size:1.1rem">Pedidos pendentes — APIs</h2><div id="apiOrdersMeta" style="font-size:.78rem;opacity:.75;margin-top:4px">Prévia somente leitura</div></div><button id="apiOrdersClose" type="button" class="icon-btn">✕</button></header>
+      <header style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><h2 id="apiOrdersTitle" style="margin:0;font-size:1.1rem">Pedidos pendentes — APIs</h2><div id="apiOrdersMeta" style="font-size:.78rem;opacity:.75;margin-top:4px">Prévia somente leitura</div></div><button id="apiOrdersClose" type="button" class="icon-btn" title="Fechar" aria-label="Fechar">✕</button></header>
       <div id="apiOrdersFeedback" style="margin:14px 0;padding:10px;border-radius:8px;background:rgba(128,128,128,.12);font-size:.84rem">Carregue os pedidos para visualizar.</div>
       <div id="apiDailySchedule" style="margin:10px 0;padding:12px;border:1px solid var(--border,#444);border-radius:10px;background:rgba(59,130,246,.07)">
         <div style="font-weight:700;font-size:.86rem">Central diária híbrida</div>
@@ -2339,9 +2369,9 @@ document.addEventListener('DOMContentLoaded', () => {
       <p style="font-size:.75rem;opacity:.7;margin:10px 0 0">Pedidos novos e completos são selecionados automaticamente. Pedidos Shopee já importados que ainda têm imagens ou dados financeiros faltando também podem ser selecionados para completar as fotos. Duplicados sem atualização e incompletos ficam bloqueados. A confirmação final importa somente no processador local; não altera estoque nem envia atualizações aos marketplaces.</p>
     </section>`;
     document.body.appendChild(el);
-    el.querySelector('#apiOrdersClose').onclick=()=>el.style.display='none';
-    el.addEventListener('click',e=>{if(e.target===el)el.style.display='none';});
-    document.addEventListener('keydown',e=>{if(e.key==='Escape')el.style.display='none';});
+    el.querySelector('#apiOrdersClose').onclick=apiCloseModal;
+    el.addEventListener('click',e=>{if(e.target===el)apiCloseModal();});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&el.style.display!=='none')apiCloseModal();});
     el.querySelector('#apiOrdersRefresh').onclick=apiFetchOrders;
     el.querySelector('#apiOrdersLogin').onclick=apiOpenLogin;
     el.querySelector('#apiOrdersImport').onclick=apiImportSelected;
@@ -2366,7 +2396,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const prepared=[],duplicates=[];let enriched=0;
     selected.forEach(o=>{
       const site=String(o.marketplaceCode||'').toUpperCase();
-      if(!['SH','ML','NS','AZ'].includes(site))return;
+      if(!API_IMPORT_SITES.includes(site))return;
       const externalId=String(o.externalId??'').trim();
       if(!externalId)return;
       const idKey=site+'|'+externalId.replace(/^#/,'').toLowerCase();
@@ -2438,7 +2468,16 @@ document.addEventListener('DOMContentLoaded', () => {
       prepared.push({site:site,id:site==='ML'?'#'+externalId:externalId,orderNumber:site==='NS'?(o.orderNumber??null):null,prod:apiProductSubtotal,frete:apiBuyerShipping,total:apiTotal,nome:names.join('\n'),status:'PAGO',cod:site,sku:skuDisplay,comm:azEstimate?apiTotal*0.15:apiCommission,commPct:azEstimate?15:apiCommissionPct,liq:azEstimate?apiTotal*0.85:apiNet,_azCommEstimated:azEstimate||undefined,_apiImported:true,_apiItems:items,_rawSkus:rawSkus});
       existing.add(idKey);
     });
-    if(!prepared.length&&!enriched){modal.querySelector('#apiOrdersFeedback').textContent='Nenhum pedido novo ou imagem pendente para atualizar. '+duplicates.join(' · ');return;}
+    if(!prepared.length&&!enriched){
+      const msg='Nenhum pedido novo ou imagem pendente para atualizar. '+duplicates.join(' · ');
+      modal.querySelector('#apiOrdersFeedback').textContent=msg;
+      // Por segurança: se nada foi importado nem atualizado (ex: só restavam
+      // pedidos de canal ainda não suportado, ou duplicatas), fecha a janela
+      // em vez de deixá-la aberta esperando o operador perceber pela mensagem.
+      toast(msg,5000);
+      apiCloseModal();
+      return;
+    }
     // Importação automática: somente pedidos novos completos e registros existentes
     // com imagens/dados financeiros faltantes chegam selecionados pela validação acima.
     if(prepared.length)allRows=allRows.concat(prepared);
@@ -2446,7 +2485,7 @@ document.addEventListener('DOMContentLoaded', () => {
     modal.querySelector('#apiOrdersFeedback').textContent='Concluído: '+prepared.length+' pedido(s) novo(s) adicionado(s), '+enriched+' pedido(s) existente(s) atualizado(s) com imagens e/ou dados financeiros. '+duplicates.length+' ignorado(s).';
     modal.querySelectorAll('.api-order-check:checked').forEach(c=>c.checked=false);
     apiUpdateSelected();
-    modal.style.display='none';
+    apiCloseModal();
   }
   async function apiFetchOrders(){
     apiEnsureModal();const modal=document.getElementById('apiOrdersModal');
@@ -2478,11 +2517,15 @@ document.addEventListener('DOMContentLoaded', () => {
       const meta=modal.querySelector('#apiOrdersMeta');if(meta)meta.textContent='Central do dia '+(data.orderDate||'')+' · '+apiPreviewOrders.length+' pedido(s) acompanhados';
       const lastSync=modal.querySelector('#apiDailyLastSync');if(lastSync)lastSync.textContent=latest?'Última consulta concluída: '+new Date(latest).toLocaleString('pt-BR')+' · '+(data.lastSync?.source==='scheduled'?'automática':'manual'):'Consulta concluída agora.';
       const existing=new Map(allRows.map(r=>[String(r.site)+'|'+String(r.id).replace(/^#/,'').toLowerCase(),r]));
-      const stats={eligible:0,enrichable:0,duplicate:0,incomplete:0,inactive:0,byChannel:{}};
+      const stats={eligible:0,enrichable:0,duplicate:0,incomplete:0,inactive:0,unsupported:0,byChannel:{}};
       body.innerHTML=apiPreviewOrders.map((o,i)=>{
         const items=Array.isArray(o.items)?o.items:[];
-        const itemHtml=items.map(it=>'<div style="padding:3px 0;border-bottom:1px solid var(--border,#444)">'+apiEsc(it.quantity)+' × '+apiEsc(it.name)+' <span style="opacity:.7">SKU: '+apiEsc(it.sku||'sem SKU')+'</span> <span style="opacity:.7">'+(it.unitPrice==null?'':apiEsc(it.unitPrice))+'</span></div>').join('');
+        const itemHtml=items.map(it=>'<div style="padding:3px 0;border-bottom:1px solid var(--border,#444)">'+esc(it.quantity)+' × '+esc(it.name)+' <span style="opacity:.7">SKU: '+esc(it.sku||'sem SKU')+'</span> <span style="opacity:.7">'+(it.unitPrice==null?'':esc(it.unitPrice))+'</span></div>').join('');
         const site=String(o.marketplaceCode||'').toUpperCase();
+        // Canal que a API já manda mas o painel ainda não sabe importar (ex:
+        // EV) — nunca pode virar "novo" elegível, senão fica marcado e depois
+        // é descartado em silêncio em apiImportSelected (ver API_IMPORT_SITES).
+        const importable=API_IMPORT_SITES.includes(site);
         const key=site+'|'+String(o.externalId??'').replace(/^#/,'').toLowerCase();
         const existingRow=existing.get(key);
         const duplicate=!!existingRow;
@@ -2499,13 +2542,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const hasMissingImage=duplicate&&['SH','ML','NS'].includes(site)&&items.some((it,index)=>String(it.imageUrl||'').trim()&&!String(existingRow?._rawSkus?.[index]?.imageUrl||'').trim());
         const canEnrich=hasMissingImage||hasMissingFinancial;
         // Permite completar imagens/dados de pedidos antigos mesmo se já saíram da fila de pendentes.
-        const eligible=complete&&(!duplicate||canEnrich)&&(active||canEnrich);
-        const state=canEnrich?'Já importado · completar dados':(duplicate?'Já importado':(!active?'Saiu da fila de pendentes':(!complete?'Dados incompletos':'Novo · pronto para importar')));
+        const eligible=importable&&complete&&(!duplicate||canEnrich)&&(active||canEnrich);
+        const state=!importable?'Canal ainda não importado pelo painel':(canEnrich?'Já importado · completar dados':(duplicate?'Já importado':(!active?'Saiu da fila de pendentes':(!complete?'Dados incompletos':'Novo · pronto para importar'))));
         if(eligible){if(duplicate)stats.enrichable++;else{stats.eligible++;stats.byChannel[site]=(stats.byChannel[site]||0)+1;}}
-        else if(duplicate)stats.duplicate++;else if(!active)stats.inactive++;else stats.incomplete++;
-        const stateColor=eligible?'#16a34a':(!active?'#64748b':'#d97706');
-        const note=o.statusNote?'<div style="font-size:.7rem;opacity:.7">'+apiEsc(o.statusNote)+'</div>':'';
-        return '<tr style="border-top:1px solid var(--border,#444);opacity:'+(eligible?'1':'.65')+'"><td style="padding:8px"><input class="api-order-check" type="checkbox" data-index="'+i+'" '+(eligible?'checked':'disabled')+'></td><td>'+apiEsc(site)+'</td><td style="font-family:monospace">'+apiEsc(o.externalId)+'</td><td>'+apiEsc(o.orderStatus)+'</td><td>'+apiEsc(o.shippingStatus)+'</td><td>'+apiEsc(o.createdAt)+'</td><td>'+apiEsc(o.total)+'</td><td><details><summary>'+apiEsc(o.itemCount)+' item(ns)</summary><div style="min-width:240px;padding:6px 0">'+(itemHtml||'Detalhes de itens indisponíveis')+'</div></details></td><td style="font-size:.75rem;color:'+stateColor+'">'+state+note+'</td></tr>';
+        else if(!importable)stats.unsupported++;else if(duplicate)stats.duplicate++;else if(!active)stats.inactive++;else stats.incomplete++;
+        const stateColor=eligible?'#16a34a':(!importable?'#64748b':(!active?'#64748b':'#d97706'));
+        const note=o.statusNote?'<div style="font-size:.7rem;opacity:.7">'+esc(o.statusNote)+'</div>':'';
+        return '<tr style="border-top:1px solid var(--border,#444);opacity:'+(eligible?'1':'.65')+'"><td style="padding:8px"><input class="api-order-check" type="checkbox" data-index="'+i+'" '+(eligible?'checked':'disabled')+'></td><td>'+esc(site)+'</td><td style="font-family:monospace">'+esc(o.externalId)+'</td><td>'+esc(o.orderStatus)+'</td><td>'+esc(o.shippingStatus)+'</td><td>'+esc(o.createdAt)+'</td><td>'+esc(o.total)+'</td><td><details><summary>'+esc(o.itemCount)+' item(ns)</summary><div style="min-width:240px;padding:6px 0">'+(itemHtml||'Detalhes de itens indisponíveis')+'</div></details></td><td style="font-size:.75rem;color:'+stateColor+'">'+state+note+'</td></tr>';
       }).join('')||'<tr><td colspan="9" style="padding:20px;text-align:center">Nenhum pedido acompanhado hoje.</td></tr>';
       const summary=modal.querySelector('#apiOrdersSummary');
       if(summary) summary.innerHTML=[
@@ -2513,9 +2556,10 @@ document.addEventListener('DOMContentLoaded', () => {
         ['Dados a completar',stats.enrichable,'#2563eb'],
         ['Já importados',stats.duplicate,'#64748b'],
         ['Saíram da fila',stats.inactive,'#64748b'],
-        ['Incompletos',stats.incomplete,'#d97706']
+        ['Incompletos',stats.incomplete,'#d97706'],
+        ...(stats.unsupported?[['Canal não suportado',stats.unsupported,'#64748b']]:[])
       ].map(x=>'<div style="padding:10px;border:1px solid var(--border,#444);border-radius:9px"><div style="font-size:.72rem;opacity:.75">'+x[0]+'</div><strong style="font-size:1.2rem;color:'+x[2]+'">'+x[1]+'</strong></div>').join('')+
-      Object.entries(stats.byChannel).map(([k,v])=>'<div style="padding:10px;border:1px solid var(--border,#444);border-radius:9px"><div style="font-size:.72rem;opacity:.75">'+apiEsc(k)+'</div><strong style="font-size:1.2rem">'+v+'</strong><span style="font-size:.7rem;opacity:.7"> novo(s)</span></div>').join('');
+      Object.entries(stats.byChannel).map(([k,v])=>'<div style="padding:10px;border:1px solid var(--border,#444);border-radius:9px"><div style="font-size:.72rem;opacity:.75">'+esc(k)+'</div><strong style="font-size:1.2rem">'+v+'</strong><span style="font-size:.7rem;opacity:.7"> novo(s)</span></div>').join('');
       apiUpdateSelected();
       const selectedCount=modal.querySelectorAll('.api-order-check:checked').length;
       if(selectedCount){apiImportSelected();}
@@ -2523,11 +2567,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const msg='Consulta concluída. Nenhum pedido novo ou atualização pendente para importar.';
         feedback.textContent=msg;
         toast(msg);
-        modal.style.display='none';
+        apiCloseModal();
       }
     }catch(err){feedback.textContent='Falha ao sincronizar central diária: '+String(err.message||err);body.innerHTML='<tr><td colspan="9" style="padding:20px;text-align:center">Não foi possível atualizar os pedidos.</td></tr>';}
   }
-  document.getElementById('apiOrdersOpen')?.addEventListener('click',()=>{apiEnsureModal();document.getElementById('apiOrdersModal').style.display='flex';apiFetchOrders();});
+  document.getElementById('apiOrdersOpen')?.addEventListener('click',()=>{apiEnsureModal();const modal=document.getElementById('apiOrdersModal');modal.style.display='flex';modal.querySelector('#apiOrdersClose')?.focus();apiFetchOrders();});
 
   // ── ETIQUETAS SHOPEE ─────────────────────────────────────────────────────
   // O backend devolve o ZPL térmico da Shopee (uma imagem ~DG com a etiqueta
@@ -2665,7 +2709,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const list=document.getElementById('shEtiqList');if(!list||!shEtiqUnchecked)return;
     const orders=shEtiqOrders();
     document.getElementById('shEtiqCount').textContent=orders.length;
-    list.innerHTML=orders.map(sn=>'<label><input type="checkbox" class="sh-etiq-chk" value="'+apiEsc(sn)+'"'+(shEtiqUnchecked.has(sn)?'':' checked')+'> '+apiEsc(sn)+'</label>').join('')||'<span style="opacity:.7">Nenhum pedido Shopee carregado na aba Pedidos.</span>';
+    list.innerHTML=orders.map(sn=>'<label><input type="checkbox" class="sh-etiq-chk" value="'+esc(sn)+'"'+(shEtiqUnchecked.has(sn)?'':' checked')+'> '+esc(sn)+'</label>').join('')||'<span style="opacity:.7">Nenhum pedido Shopee carregado na aba Pedidos.</span>';
     shEtiqUpdateSel();
   }
   document.getElementById('shEtiqList').addEventListener('change',e=>{
@@ -2716,8 +2760,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }finally{
       shEtiqGerar.busy=false;
       box.innerHTML=items.map(it=>it.ok
-        ?'<div class="sh-etiq-res ok"><img src="'+it.url+'" alt=""><span>✓ '+apiEsc(it.sn)+'</span></div>'
-        :'<div class="sh-etiq-res err"><span>✗ <b>'+apiEsc(it.sn)+'</b> — '+apiEsc(it.msg)+'</span></div>').join('');
+        ?'<div class="sh-etiq-res ok"><img src="'+it.url+'" alt=""><span>✓ '+esc(it.sn)+'</span></div>'
+        :'<div class="sh-etiq-res err"><span>✗ <b>'+esc(it.sn)+'</b> — '+esc(it.msg)+'</span></div>').join('');
       prn.style.display=shEtiqImages.length?'inline-block':'none';
       shEtiqUpdateSel();
     }

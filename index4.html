@@ -2466,6 +2466,16 @@ document.addEventListener('DOMContentLoaded', () => {
   // virar "novo" elegível — fica desabilitado e com estado próprio, em vez de
   // aparecer marcado e depois ser descartado em silêncio em apiImportSelected.
   const API_IMPORT_SITES=['SH','ML','NS','AZ'];
+  // Pedidos SH com envio organizado (status PROCESSED, ainda sem coleta) que já
+  // apareceram nesta aba: não devem voltar como "novo" depois de Limpar tudo/um
+  // novo ciclo de separação, só se a aba/janela for fechada e reaberta.
+  // sessionStorage dura a aba (sobrevive a "Limpar tudo", que só mexe no
+  // localStorage/allRows), mas não sobrevive a fechar e reabrir — é exatamente
+  // a distinção pedida.
+  const SEEN_SH_ORGANIZED_KEY='proc_seen_sh_organized_v1';
+  const SH_ORGANIZED_STATUS='Envio organizado (aguardando coleta/postagem)';
+  function loadSeenShOrganized(){ try{ const raw=sessionStorage.getItem(SEEN_SH_ORGANIZED_KEY); return raw?new Set(JSON.parse(raw)):new Set(); }catch(e){ return new Set(); } }
+  function markSeenShOrganized(key){ try{ const set=loadSeenShOrganized(); set.add(key); sessionStorage.setItem(SEEN_SH_ORGANIZED_KEY, JSON.stringify([...set])); }catch(e){ console.error('Falha ao salvar pedidos SH com envio organizado já vistos:',e); } }
   // Situação por canal da ÚLTIMA consulta feita NESTE navegador (não há dado de
   // consultas automáticas — o backend não informa isso hoje). Sem dados de
   // clientes: só código do canal, contagem e se deu erro, mais o horário.
@@ -2646,6 +2656,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const cod=site==='ML'&&o.accountCode?String(o.accountCode):site;
       prepared.push({site:site,id:site==='ML'?'#'+externalId:externalId,orderNumber:site==='NS'?(o.orderNumber??null):null,prod:apiProductSubtotal,frete:apiBuyerShipping,total:apiTotal,nome:names.join('\n'),status:'PAGO',cod:cod,sku:skuDisplay,comm:azEstimate?apiTotal*0.15:apiCommission,commPct:azEstimate?15:apiCommissionPct,liq:azEstimate?apiTotal*0.85:apiNet,_azCommEstimated:azEstimate||undefined,_apiImported:true,_apiItems:items,_rawSkus:rawSkus});
       existing.add(idKey);
+      // Marca como "visto nesta aba" pra não voltar sozinho como "novo" depois
+      // de um Limpar tudo/novo ciclo (só volta se a aba/janela for reaberta).
+      if(site==='SH'&&o.shippingStatus===SH_ORGANIZED_STATUS)markSeenShOrganized(idKey);
     });
     if(!prepared.length&&!enriched){
       const msg='Nenhum pedido novo ou imagem pendente para atualizar. '+duplicates.join(' · ');
@@ -2698,7 +2711,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const meta=modal.querySelector('#apiOrdersMeta');if(meta)meta.textContent='Central do dia '+(data.orderDate||'')+' · '+apiPreviewOrders.length+' pedido(s) acompanhados';
       const lastSync=modal.querySelector('#apiDailyLastSync');if(lastSync)lastSync.textContent=latest?'Última consulta concluída: '+new Date(latest).toLocaleString('pt-BR')+' · '+(data.lastSync?.source==='scheduled'?'automática':'manual'):'Consulta concluída agora.';
       const existing=new Map(allRows.map(r=>[String(r.site)+'|'+String(r.id).replace(/^#/,'').toLowerCase(),r]));
-      const stats={eligible:0,enrichable:0,duplicate:0,incomplete:0,inactive:0,unsupported:0,byChannel:{}};
+      const seenShOrganized=loadSeenShOrganized();
+      const stats={eligible:0,enrichable:0,duplicate:0,incomplete:0,inactive:0,unsupported:0,skippedSeen:0,byChannel:{}};
       body.innerHTML=apiPreviewOrders.map((o,i)=>{
         const items=Array.isArray(o.items)?o.items:[];
         const itemHtml=items.map(it=>'<div style="padding:3px 0;border-bottom:1px solid var(--border,#444)">'+esc(it.quantity)+' × '+esc(it.name)+' <span style="opacity:.7">SKU: '+esc(it.sku||'sem SKU')+'</span> <span style="opacity:.7">'+(it.unitPrice==null?'':esc(it.unitPrice))+'</span></div>').join('');
@@ -2723,12 +2737,16 @@ document.addEventListener('DOMContentLoaded', () => {
         );
         const hasMissingImage=duplicate&&['SH','ML','NS'].includes(site)&&items.some((it,index)=>String(it.imageUrl||'').trim()&&!String(existingRow?._rawSkus?.[index]?.imageUrl||'').trim());
         const canEnrich=hasMissingImage||hasMissingFinancial;
+        // Pedido SH com envio organizado que já apareceu nesta aba (antes de um
+        // "Limpar tudo"/novo ciclo): não volta sozinho como "novo" — só se a
+        // aba/janela for fechada e reaberta (sessionStorage zera nesse caso).
+        const skippedSeen=!duplicate&&site==='SH'&&o.shippingStatus===SH_ORGANIZED_STATUS&&seenShOrganized.has(key);
         // Permite completar imagens/dados de pedidos antigos mesmo se já saíram da fila de pendentes.
-        const eligible=importable&&complete&&(!duplicate||canEnrich)&&(active||canEnrich);
-        const state=!importable?'Canal ainda não importado pelo painel':(canEnrich?'Já importado · completar dados':(duplicate?'Já importado':(!active?'Saiu da fila de pendentes':(!complete?'Dados incompletos':'Novo · pronto para importar'))));
+        const eligible=importable&&complete&&(!duplicate||canEnrich)&&(active||canEnrich)&&!skippedSeen;
+        const state=!importable?'Canal ainda não importado pelo painel':(canEnrich?'Já importado · completar dados':(duplicate?'Já importado':(skippedSeen?'Envio organizado · já visto nesta sessão':(!active?'Saiu da fila de pendentes':(!complete?'Dados incompletos':'Novo · pronto para importar')))));
         if(eligible){if(duplicate)stats.enrichable++;else{stats.eligible++;stats.byChannel[site]=(stats.byChannel[site]||0)+1;}}
-        else if(!importable)stats.unsupported++;else if(duplicate)stats.duplicate++;else if(!active)stats.inactive++;else stats.incomplete++;
-        const stateColor=eligible?'#16a34a':(!importable?'#64748b':(!active?'#64748b':'#d97706'));
+        else if(!importable)stats.unsupported++;else if(duplicate)stats.duplicate++;else if(skippedSeen)stats.skippedSeen++;else if(!active)stats.inactive++;else stats.incomplete++;
+        const stateColor=eligible?'#16a34a':(!importable?'#64748b':(skippedSeen||!active?'#64748b':'#d97706'));
         const note=o.statusNote?'<div style="font-size:.7rem;opacity:.7">'+esc(o.statusNote)+'</div>':'';
         return '<tr style="border-top:1px solid var(--border,#444);opacity:'+(eligible?'1':'.65')+'"><td style="padding:8px"><input class="api-order-check" type="checkbox" data-index="'+i+'" '+(eligible?'checked':'disabled')+'></td><td>'+esc(site)+'</td><td style="font-family:monospace">'+esc(o.externalId)+'</td><td>'+esc(o.orderStatus)+'</td><td>'+esc(o.shippingStatus)+'</td><td>'+esc(o.createdAt)+'</td><td>'+esc(o.total)+'</td><td><details><summary>'+esc(o.itemCount)+' item(ns)</summary><div style="min-width:240px;padding:6px 0">'+(itemHtml||'Detalhes de itens indisponíveis')+'</div></details></td><td style="font-size:.75rem;color:'+stateColor+'">'+state+note+'</td></tr>';
       }).join('')||'<tr><td colspan="9" style="padding:20px;text-align:center">Nenhum pedido acompanhado hoje.</td></tr>';
@@ -2739,6 +2757,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ['Já importados',stats.duplicate,'#64748b'],
         ['Saíram da fila',stats.inactive,'#64748b'],
         ['Incompletos',stats.incomplete,'#d97706'],
+        ...(stats.skippedSeen?[['Envio organizado · já visto',stats.skippedSeen,'#64748b']]:[]),
         ...(stats.unsupported?[['Canal não suportado',stats.unsupported,'#64748b']]:[])
       ].map(x=>'<div style="padding:10px;border:1px solid var(--border,#444);border-radius:9px"><div style="font-size:.72rem;opacity:.75">'+x[0]+'</div><strong style="font-size:1.2rem;color:'+x[2]+'">'+x[1]+'</strong></div>').join('')+
       Object.entries(stats.byChannel).map(([k,v])=>'<div style="padding:10px;border:1px solid var(--border,#444);border-radius:9px"><div style="font-size:.72rem;opacity:.75">'+esc(k)+'</div><strong style="font-size:1.2rem">'+v+'</strong><span style="font-size:.7rem;opacity:.7"> novo(s)</span></div>').join('');

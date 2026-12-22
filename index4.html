@@ -177,7 +177,8 @@ tbody tr.hidden-row{display:none}
 .items-toggle-btn:hover{opacity:.8}
 .cell-dash{color:var(--text3)}
 .liq-cell{font-family:var(--mono);font-weight:700;font-size:.75rem;color:var(--yellow-text)}
-.comm-cell{font-family:var(--mono);font-size:.75rem;color:var(--text3)}
+.comm-cell{font-family:var(--mono);font-size:.75rem;color:var(--text3);line-height:1.25}
+.comm-pct{display:block;font-size:.63rem;opacity:.75}
 .dup-icon{color:var(--dup);margin-right:.22rem;font-size:.72rem;cursor:help}
 .empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:.6rem;color:var(--text3)}
 .empty-icon{font-size:2.2rem;opacity:.4}.empty-text{font-size:.8rem}
@@ -559,7 +560,6 @@ tr:hover .del-btn,.del-btn:focus-visible{opacity:.7}
         <th data-col="8">SKU / Local</th>
         <th data-col="9" class="num-cell">Líquido</th>
         <th data-col="10" class="num-cell" style="color:var(--text3)">Comissão</th>
-        <th data-col="11" class="num-cell" style="color:var(--text3)">% Taxa</th>
         <th style="width:24px"></th>
       </tr></thead>
       <tbody id="dataTableBody"></tbody>
@@ -1282,8 +1282,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <td style="font-family:var(--mono);font-size:.67rem;color:var(--text3);white-space:nowrap">${esc(d.cod)}</td>
         <td class="sku-cell editable" data-field="sku" contenteditable="false">${skuHtml}</td>
         <td class="num-cell liq-cell ${liqClass} editable" data-field="liq" contenteditable="false">${d.liq!=null?liqVal:'<span class="cell-dash">—</span>'}</td>
-        <td class="num-cell comm-cell">${d.comm!=null?fmt(d.comm):'<span class="cell-dash">—</span>'}</td>
-        <td class="num-cell comm-cell">${d.commPct!=null?d.commPct.toFixed(1)+'%':'<span class="cell-dash">—</span>'}</td>
+        <td class="num-cell comm-cell">${d.comm!=null?`${fmt(d.comm)}<span class="comm-pct">${d.commPct!=null?d.commPct.toFixed(1)+'%':''}</span>`:'<span class="cell-dash">—</span>'}</td>
         <td style="padding:0 .2rem;text-align:center"><button class="del-btn" title="Remover linha" aria-label="Remover linha">✕</button></td>`;
       const idCell=tr.querySelector('.id-cell[data-copyid]');
       if(idCell) { idCell.addEventListener('click',()=>{ const val=idCell.dataset.copyid; navigator.clipboard.writeText(val).then(()=>{ idCell.classList.add('copied'); const orig=idCell.textContent; idCell.textContent='✓ Copiado!'; setTimeout(()=>{ idCell.textContent=orig; idCell.classList.remove('copied'); },1800); }); }); }
@@ -1582,7 +1581,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if(sortCol===col)sortDir*=-1; else{sortCol=col;sortDir=1;}
       document.querySelectorAll('th').forEach(t=>t.classList.remove('sorted-asc','sorted-desc'));
       th.classList.add(sortDir===1?'sorted-asc':'sorted-desc');
-      const keys=['site','id','prod','frete','total','nome','status','cod','sku','liq','comm','commPct'];
+      const keys=['site','id','prod','frete','total','nome','status','cod','sku','liq','comm'];
       const key=keys[col];
       allRows.sort((a,b)=>{ const av=a[key],bv=b[key]; if(typeof av==='number'&&typeof bv==='number')return(av-bv)*sortDir; return String(av).localeCompare(String(bv))*sortDir; });
       renderAll();

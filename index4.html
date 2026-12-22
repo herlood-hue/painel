@@ -765,7 +765,7 @@ tr:hover .del-btn,.del-btn:focus-visible{opacity:.7}
       </div>
       <div class="modal-field">
         <label>URL da Página de Separação (opcional)</label>
-        <input type="url" id="fbPickUrl" placeholder="https://sua-pagina.netlify.app">
+        <input type="url" id="fbPickUrl" placeholder="https://sua-pagina.exemplo.com.br">
         <small>URL pública onde os funcionários acessam a lista. Se vazio, o link da sessão não será gerado (apenas o arquivo HTML).</small>
       </div>
     </div>
@@ -2775,7 +2775,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const warn=document.getElementById('apiOrdersPopupWarn');
     if(!warn)return;
     if(blocked.length){
-      warn.innerHTML='⚠ Pop-up bloqueado. Permita pop-ups para pedidossebo.netlify.app (ícone na barra de endereço → Sempre permitir) e clique de novo, ou abra direto: '+
+      warn.innerHTML='⚠ Pop-up bloqueado. Permita pop-ups para '+esc(location.host)+' (ícone na barra de endereço → Sempre permitir) e clique de novo, ou abra direto: '+
         blocked.map(p=>'<a href="'+esc(p.url)+'" target="_blank" rel="noopener">'+esc(p.label)+'</a>').join(' · ');
       warn.style.display='block';
     } else {

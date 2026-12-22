@@ -115,12 +115,14 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
 .comm-input-wrap input{flex:1;background:none;border:none;padding:.28rem .4rem;min-height:26px;font-size:.76rem;font-family:var(--mono);color:var(--text);width:0;cursor:default}
 .comm-input-wrap span{padding:.28rem .4rem;font-size:.66rem;font-family:var(--mono);color:var(--text3);background:var(--bg4);border-left:1px solid var(--border)}
 .main-header{padding:.75rem 1.25rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:.75rem;background:var(--bg2);flex-shrink:0;flex-wrap:wrap}
-.main-actions{display:flex;gap:.4rem;margin-left:auto;flex-shrink:0}
-.action-btn{padding:.38rem .75rem;font-size:.73rem;font-weight:600;font-family:var(--font);border:none;border-radius:7px;cursor:pointer;transition:all .15s}
+.main-actions{display:flex;align-items:center;gap:.4rem;margin-left:auto;flex-shrink:0}
+.action-btn{padding:.38rem .75rem;min-height:32px;font-size:.73rem;font-weight:600;font-family:var(--font);border:none;border-radius:7px;cursor:pointer;transition:all .15s}
 .btn-green{background:var(--green);color:#0a1f14}.btn-green:hover{background:var(--green2)}
 .btn-red{background:rgba(240,92,92,.15);border:1px solid var(--red2);color:var(--red-text)}.btn-red:hover{background:rgba(240,92,92,.25)}
 .btn-accent{background:var(--accent);color:#fff}.btn-accent:hover{background:var(--accent2)}
-.btn-purple{background:rgba(167,139,250,.15);border:1px solid rgba(167,139,250,.4);color:var(--purple-text)}.btn-purple:hover{background:rgba(167,139,250,.25)}
+.btn-secondary{background:var(--bg3);border:1px solid var(--border);color:var(--text2)}
+.btn-secondary:hover{background:var(--bg4);color:var(--text)}
+.actions-divider{width:1px;align-self:stretch;background:var(--border);margin:0 .15rem}
 .filter-bar{padding:.5rem 1.25rem;border-bottom:1px solid var(--border);display:flex;gap:.4rem;align-items:center;background:var(--bg2);flex-shrink:0;flex-wrap:wrap}
 .filter-btn{display:inline-flex;align-items:center;gap:.32rem;padding:.22rem .55rem;min-height:26px;font-size:.68rem;font-weight:600;font-family:var(--font);background:var(--bg3);border:1px solid var(--border);color:var(--text2);border-radius:20px;cursor:pointer;transition:all .15s}
 .filter-btn.active{color:#fff;border-color:transparent}
@@ -480,10 +482,11 @@ tr:hover .del-btn,.del-btn:focus-visible{opacity:.7}
   <div class="tab-panel active" id="tab-pedidos">
   <div class="main-header">
     <div class="main-actions">
+      <button class="action-btn btn-accent" id="pickBtn">📋 Separação</button>
+      <button class="action-btn btn-secondary" id="copyAllBtn">Copiar Tudo</button>
+      <button class="action-btn btn-secondary" id="exportXLSBtn">Salvar XLS</button>
+      <span class="actions-divider"></span>
       <button class="action-btn btn-red" id="clearBtn">Limpar Tudo</button>
-      <button class="action-btn btn-purple" id="pickBtn">📋 Separação</button>
-      <button class="action-btn btn-green" id="exportXLSBtn">Salvar XLS</button>
-      <button class="action-btn btn-accent" id="copyAllBtn">Copiar Tudo</button>
     </div>
   </div>
   <div class="dup-panel" id="dupPanel"></div>

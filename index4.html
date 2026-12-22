@@ -2465,11 +2465,24 @@ document.addEventListener('DOMContentLoaded', () => {
   const API_STATUS_KEY='proc_api_status_v1';
   function loadApiStatus(){ try{ const raw=localStorage.getItem(API_STATUS_KEY); return raw?JSON.parse(raw):null; }catch(e){ return null; } }
   function saveApiStatus(status){ try{ localStorage.setItem(API_STATUS_KEY, JSON.stringify(status)); }catch(e){ console.error('Falha ao salvar status da API:',e); } }
+  // O backend manda o NOME do canal em run.marketplaces[].marketplace (ex.: "Shopee",
+  // "Mercado Livre"), não o código de 2 letras usado no resto da página — por isso
+  // normaliza por nome (sem acento/espaço/maiúsculas) e também aceita o código, caso
+  // um dia o backend passe a mandar ele direto.
+  function marketplaceCodeFrom(value){
+    const n=String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z]/g,'');
+    if(n==='SH'||n==='SHOPEE') return 'SH';
+    if(n==='ML'||n==='MERCADOLIVRE'||n==='MERCADOPAGO') return 'ML';
+    if(n==='AZ'||n==='AMAZON') return 'AZ';
+    if(n==='NS'||n==='NUVEMSHOP') return 'NS';
+    if(n==='EV'||n==='ESTANTEVIRTUAL') return 'EV';
+    return n;
+  }
   function renderApiStatus(status){
     const row=document.getElementById('apiOrdersChannelStatus');
     if(row){
       const chans=(status&&Array.isArray(status.channels))?status.channels:[];
-      const byCode={}; chans.forEach(c=>{ byCode[String(c.marketplace||'').toUpperCase()]=c; });
+      const byCode={}; chans.forEach(c=>{ byCode[marketplaceCodeFrom(c.marketplace)]=c; });
       const pill=code=>{
         const c=byCode[code];
         if(!c) return `<span class="api-status-pill muted" title="Sem dado desta consulta">${code} —</span>`;

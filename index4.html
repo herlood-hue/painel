@@ -52,6 +52,9 @@
   --border:#2a3347;--border2:#344060;
   --text:#e8edf5;--text2:#8899bb;--text3:#8a9bb8;
   --accent:#4f8ef7;--accent2:#3a72e0;
+  /* Fundo de botão SÓLIDO com texto branco — --accent dá só 3,2:1 nos dois
+     temas (o --accent em si continua igual, usado em texto/borda/foco). */
+  --accent-solid:#2563eb;--accent-solid2:#1d4ed8;
   --green:#34c78a;--green2:#28a573;
   --red:#f05c5c;--red2:#d44040;
   --yellow:#f0b429;--yellow2:#c99020;
@@ -117,7 +120,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
 .mkt-link{font-size:.65rem;color:var(--text3);margin-left:auto}.mkt-link a{color:var(--accent);text-decoration:none;font-family:var(--mono);padding:.15rem .25rem;margin:-.15rem -.25rem;display:inline-block}
 .mkt-actions{display:flex;gap:.4rem;align-items:center}
 .upload-mkt-btn{flex:1;padding:.38rem .55rem;font-size:.72rem;font-weight:600;font-family:var(--font);background:var(--bg4);border:1px solid var(--border2);color:var(--text2);border-radius:6px;cursor:pointer;position:relative;overflow:hidden;transition:all .15s;display:block;text-align:center;white-space:nowrap}
-.upload-mkt-btn:hover{background:var(--accent);border-color:var(--accent);color:#fff}
+.upload-mkt-btn:hover{background:var(--accent-solid);border-color:var(--accent-solid);color:#fff}
 .upload-mkt-btn input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}
 .copy-mkt-btn{padding:.38rem .5rem;font-size:.72rem;font-weight:600;font-family:var(--font);background:var(--bg4);border:1px solid var(--border2);color:var(--text2);border-radius:6px;cursor:pointer;transition:all .15s;white-space:nowrap}
 .copy-mkt-btn:hover{background:var(--bg2);color:var(--text)}
@@ -135,14 +138,14 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
 .action-btn{padding:.38rem .75rem;min-height:32px;font-size:.73rem;font-weight:600;font-family:var(--font);border:none;border-radius:7px;cursor:pointer;transition:all .15s}
 .btn-green{background:var(--green);color:#0a1f14}.btn-green:hover{background:var(--green2)}
 .btn-red{background:rgba(240,92,92,.15);border:1px solid var(--red2);color:var(--red-text)}.btn-red:hover{background:rgba(240,92,92,.25)}
-.btn-accent{background:var(--accent);color:#fff}.btn-accent:hover{background:var(--accent2)}
+.btn-accent{background:var(--accent-solid);color:#fff}.btn-accent:hover{background:var(--accent-solid2)}
 .btn-secondary{background:var(--bg3);border:1px solid var(--border);color:var(--text2)}
 .btn-secondary:hover{background:var(--bg4);color:var(--text)}
 .actions-divider{width:1px;align-self:stretch;background:var(--border);margin:0 .15rem}
 .filter-bar{padding:.5rem 1.25rem;border-bottom:1px solid var(--border);display:flex;gap:.4rem;align-items:center;background:var(--bg2);flex-shrink:0;flex-wrap:wrap}
 .filter-btn{display:inline-flex;align-items:center;gap:.32rem;padding:.22rem .55rem;min-height:26px;font-size:.68rem;font-weight:600;font-family:var(--font);background:var(--bg3);border:1px solid var(--border);color:var(--text2);border-radius:20px;cursor:pointer;transition:all .15s}
 .filter-btn.active{color:#fff;border-color:transparent}
-.filter-btn.all.active{background:var(--accent)}.filter-btn.sh.active{background:var(--sh)}.filter-btn.ml.active{background:#b8960a;color:#0a0800}.filter-btn.az.active{background:var(--az);color:#051020}.filter-btn.ev.active{background:var(--green2);color:#021408}.filter-btn.ns.active{background:var(--ns);color:#fff}.filter-btn.dup.active{background:var(--dup)}
+.filter-btn.all.active{background:var(--accent-solid);color:#fff}.filter-btn.sh.active{background:var(--sh)}.filter-btn.ml.active{background:#b8960a;color:#0a0800}.filter-btn.az.active{background:var(--az);color:#051020}.filter-btn.ev.active{background:var(--green2);color:#021408}.filter-btn.ns.active{background:var(--ns);color:#fff}.filter-btn.dup.active{background:var(--dup)}
 .filter-btn:hover:not(.active){background:var(--bg4);color:var(--text)}
 .filter-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
 .filter-count{font-family:var(--mono);font-weight:700;opacity:.8}
@@ -171,13 +174,14 @@ tbody tr.hidden-row{display:none}
 .nome-sep{color:var(--text3);font-size:.6rem;display:block;line-height:1.1}
 .sku-cell{font-family:var(--mono);font-size:.75rem;color:var(--text2);white-space:normal;line-height:1.5}
 .sku-count{font-size:.59rem;font-weight:700;color:var(--text3);display:block;margin-bottom:1px;letter-spacing:.04em}
-.item-row{display:block;line-height:1.35;padding:1px 0}
+.item-row{display:block;font-size:.73rem;line-height:1.3;padding:1px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .item-row-qty{color:var(--text3);font-size:.9em}
 .items-toggle-btn{display:block;margin-top:2px;background:none;border:none;padding:0;color:var(--accent);font-size:.68rem;font-family:var(--font);cursor:pointer;text-decoration:underline}
 .items-toggle-btn:hover{opacity:.8}
 .cell-dash{color:var(--text3)}
 .liq-cell{font-family:var(--mono);font-weight:700;font-size:.75rem;color:var(--yellow-text)}
-.comm-cell{font-family:var(--mono);font-size:.75rem;color:var(--text3)}
+.comm-cell{font-family:var(--mono);font-size:.75rem;color:var(--text3);line-height:1.25}
+.comm-pct{display:block;font-size:.63rem;opacity:.75}
 .dup-icon{color:var(--dup);margin-right:.22rem;font-size:.72rem;cursor:help}
 .empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:.6rem;color:var(--text3)}
 .empty-icon{font-size:2.2rem;opacity:.4}.empty-text{font-size:.8rem}
@@ -185,8 +189,8 @@ tbody tr.hidden-row{display:none}
 .toast.show{opacity:1;transform:translateY(0)}
 .toast-undo{position:fixed;bottom:1.25rem;right:1.25rem;background:var(--bg4);border:1px solid var(--border2);padding:.5rem .6rem .5rem .9rem;border-radius:var(--radius);font-size:.75rem;font-weight:600;color:var(--text);opacity:0;transform:translateY(8px);transition:all .2s;z-index:200;pointer-events:none;display:flex;align-items:center;gap:.6rem}
 .toast-undo.show{opacity:1;transform:translateY(0);pointer-events:auto}
-.toast-undo button{background:var(--accent);color:#fff;border:none;border-radius:calc(var(--radius) - 2px);padding:.3rem .6rem;font-size:.72rem;font-weight:700;cursor:pointer;font-family:inherit}
-.toast-undo button:hover{background:var(--accent2)}
+.toast-undo button{background:var(--accent-solid);color:#fff;border:none;border-radius:calc(var(--radius) - 2px);padding:.3rem .6rem;font-size:.72rem;font-weight:700;cursor:pointer;font-family:inherit}
+.toast-undo button:hover{background:var(--accent-solid2)}
 .dup-panel{padding:.55rem 1.25rem;background:rgba(248,113,113,.06);border-bottom:1px solid rgba(248,113,113,.2);font-size:.7rem;color:var(--dup);display:none;gap:.4rem;align-items:flex-start;flex-wrap:wrap}
 .dup-panel.visible{display:flex}.dup-panel strong{font-weight:700}
 /* ── EDIÇÃO DE LINHAS ── */
@@ -253,11 +257,11 @@ tr:hover .del-btn,.del-btn:focus-visible{opacity:.7}
 .universal-log-clear:hover{color:var(--text2)}
 .mkt-details{padding:.85rem 1.1rem 0;border-bottom:1px solid var(--border)}
 .mkt-details[open]{padding-bottom:.85rem}
-.mkt-summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:.5rem;list-style:none;user-select:none;padding-bottom:.6rem}
+.mkt-summary{cursor:pointer;list-style:none;user-select:none;padding-bottom:.6rem}
 .mkt-summary::-webkit-details-marker{display:none}
 .mkt-summary::before{content:'▶';font-size:.6rem;margin-right:.4rem;color:var(--text3);transition:transform .15s;display:inline-block}
 .mkt-details[open] .mkt-summary::before{transform:rotate(90deg)}
-.mkt-summary-counts{font-size:.64rem;font-weight:400;text-transform:none;letter-spacing:0;color:var(--text3);font-family:var(--mono)}
+.mkt-summary-counts{display:block;margin-top:.2rem;margin-left:1rem;font-size:.6rem;font-weight:400;text-transform:none;letter-spacing:0;color:var(--text3);font-family:var(--mono)}
 /* ── RESTORE BANNER ── */
 .restore-banner{display:none;align-items:center;gap:.6rem;padding:.45rem 1.25rem;background:rgba(240,180,41,.09);border-bottom:1px solid rgba(240,180,41,.25);font-size:.72rem;color:var(--yellow-text);flex-shrink:0;flex-wrap:wrap}
 .restore-banner span{flex:1}
@@ -287,7 +291,7 @@ tr:hover .del-btn,.del-btn:focus-visible{opacity:.7}
 .modal-field small{font-size:.62rem;color:var(--text3);display:block;margin-top:.22rem;line-height:1.45}
 .modal-footer{padding:.7rem 1.1rem;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:.4rem}
 .modal-btn{padding:.36rem .75rem;font-size:.73rem;font-weight:600;font-family:var(--font);border:none;border-radius:7px;cursor:pointer;transition:all .15s}
-.modal-btn.save{background:var(--accent);color:#fff}.modal-btn.save:hover{background:var(--accent2)}
+.modal-btn.save{background:var(--accent-solid);color:#fff}.modal-btn.save:hover{background:var(--accent-solid2)}
 .modal-btn.cancel{background:var(--bg4);color:var(--text2)}.modal-btn.cancel:hover{background:var(--bg3)}
 .modal-btn.danger{background:rgba(240,92,92,.15);border:1px solid var(--red2);color:var(--red-text)}.modal-btn.danger:hover{background:rgba(240,92,92,.25)}
 .fb-status{font-size:.68rem;padding:.3rem .55rem;border-radius:6px;background:var(--bg3);border:1px solid var(--border);color:var(--text3)}
@@ -317,8 +321,8 @@ tr:hover .del-btn,.del-btn:focus-visible{opacity:.7}
 .monitor-session-info{font-size:.65rem;font-family:var(--mono);color:var(--text3);background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:.35rem .55rem;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
 .monitor-session-info a{color:var(--accent);text-decoration:none;word-break:break-all}
 .monitor-session-info a:hover{text-decoration:underline}
-.copy-link-btn{font-family:var(--font);font-size:.62rem;font-weight:700;padding:.2rem .55rem;background:var(--accent);border:none;color:#fff;border-radius:5px;cursor:pointer;white-space:nowrap;transition:all .15s;flex-shrink:0}
-.copy-link-btn:hover{background:var(--accent2)}
+.copy-link-btn{font-family:var(--font);font-size:.62rem;font-weight:700;padding:.2rem .55rem;background:var(--accent-solid);border:none;color:#fff;border-radius:5px;cursor:pointer;white-space:nowrap;transition:all .15s;flex-shrink:0}
+.copy-link-btn:hover{background:var(--accent-solid2)}
 .copy-link-btn.copied{background:var(--green);color:#fff}
 .monitor-live-dot{width:7px;height:7px;border-radius:50%;background:var(--green);flex-shrink:0;animation:pulse 1.5s infinite}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
@@ -398,10 +402,9 @@ tr:hover .del-btn,.del-btn:focus-visible{opacity:.7}
 
   <div class="sidebar-section">
     <div class="section-label">Pedidos do dia</div>
-    <button type="button" id="apiOrdersOpen" class="upload-btn" style="width:100%;cursor:pointer;background:var(--accent);color:#fff;border:0">📥 Buscar e importar pedidos</button>
+    <button type="button" id="apiOrdersOpen" class="upload-btn" style="width:100%;cursor:pointer;background:var(--accent-solid);color:#fff;border:0">📥 Buscar e importar pedidos</button>
     <div class="api-status-row" id="apiOrdersChannelStatus"></div>
     <div class="sku-status" id="apiOrdersLastSync" style="margin-top:.4rem">Nenhuma consulta feita neste navegador ainda.</div>
-    <div id="apiOrdersStatus" class="sku-status" style="margin-top:2px;opacity:.75">Shopee · Mercado Livre · Nuvemshop · Amazon</div>
   </div>
 
   <div class="sidebar-section">
@@ -559,7 +562,6 @@ tr:hover .del-btn,.del-btn:focus-visible{opacity:.7}
         <th data-col="8">SKU / Local</th>
         <th data-col="9" class="num-cell">Líquido</th>
         <th data-col="10" class="num-cell" style="color:var(--text3)">Comissão</th>
-        <th data-col="11" class="num-cell" style="color:var(--text3)">% Taxa</th>
         <th style="width:24px"></th>
       </tr></thead>
       <tbody id="dataTableBody"></tbody>
@@ -648,7 +650,7 @@ tr:hover .del-btn,.del-btn:focus-visible{opacity:.7}
           </button>
           <button class="decl-gen-btn decl-gen-az" id="etiqGerarAzBtn" disabled>▶ Gerar</button>
           <button class="decl-dl-btn" id="etiqBaixarAzBtn">⬇ PDF</button>
-          <button class="decl-dl-btn" id="etiqImprimirAzBtn" style="background:var(--accent);color:#fff">🖨 Imprimir</button>
+          <button class="decl-dl-btn" id="etiqImprimirAzBtn" style="background:var(--accent-solid);color:#fff">🖨 Imprimir</button>
         </div>
         <span class="decl-status" id="etiqAzInfo">Selecione a planilha ou use os pedidos carregados.</span>
       </div>
@@ -667,7 +669,7 @@ tr:hover .del-btn,.del-btn:focus-visible{opacity:.7}
           </button>
           <button class="decl-gen-btn decl-gen-ev" id="etiqGerarEvBtn" disabled>▶ Gerar</button>
           <button class="decl-dl-btn" id="etiqBaixarEvBtn">⬇ PDF</button>
-          <button class="decl-dl-btn" id="etiqImprimirEvBtn" style="background:var(--accent);color:#fff">🖨 Imprimir</button>
+          <button class="decl-dl-btn" id="etiqImprimirEvBtn" style="background:var(--accent-solid);color:#fff">🖨 Imprimir</button>
         </div>
         <span class="decl-status" id="etiqEvInfo">Selecione a planilha ou use os pedidos carregados.</span>
       </div>
@@ -691,7 +693,7 @@ tr:hover .del-btn,.del-btn:focus-visible{opacity:.7}
       <div class="decl-ctrl-title">🟠 Shopee — etiqueta térmica 10×15</div>
       <div class="decl-ctrl-actions">
         <button class="decl-gen-btn decl-gen-sh" id="shEtiqGerarBtn" disabled>▶ Gerar etiquetas Shopee</button>
-        <button class="decl-dl-btn" id="shEtiqImprimirBtn" style="background:var(--accent);color:#fff">🖨 Imprimir</button>
+        <button class="decl-dl-btn" id="shEtiqImprimirBtn" style="background:var(--accent-solid);color:#fff">🖨 Imprimir</button>
         <a class="sh-etiq-link" href="https://seller.shopee.com.br/portal/sale/order?type=toship" target="_blank" rel="noopener noreferrer">Emitir NF na Shopee ↗</a>
       </div>
       <details class="sh-etiq-pick" id="shEtiqPick">
@@ -1242,12 +1244,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let nomeHtml, skuHtml;
     if(paired){
+      // titulo truncado numa linha so (CSS) pra garantir que cada item ocupe a
+      // mesma altura nas duas colunas — um titulo que quebrasse em 2-3 linhas
+      // aqui mas nao no SKU desalinharia os itens seguintes da mesma linha.
       const visible=paired.slice(0,visibleCount);
-      nomeHtml=visible.map(it=>`<div class="item-row">${esc(it.nome)}</div>`).join('')+toggleBtn;
+      // espaçador invisível do mesmo tamanho do cabeçalho "COM N" do SKU, pra
+      // o primeiro item também começar na mesma altura nas duas colunas.
+      const nomeHeaderSpacer=skuHeader?`<span class="sku-count" style="visibility:hidden" aria-hidden="true">${esc(skuHeader)}</span>`:'';
+      nomeHtml=nomeHeaderSpacer+visible.map(it=>`<div class="item-row" title="${esc(it.nome)}">${esc(it.nome)}</div>`).join('')+toggleBtn;
       skuHtml=(skuHeader?`<span class="sku-count">${esc(skuHeader)}</span>`:'')+visible.map(it=>{
         const loc=it.loc?esc(it.loc):'';
         const qtySuffix=it.qty>1?` <span class="item-row-qty">(x${it.qty})</span>`:'';
-        return `<div class="item-row">${loc}${qtySuffix}</div>`;
+        return `<div class="item-row" title="${loc}">${loc}${qtySuffix}</div>`;
       }).join('');
     } else {
       const nomeVisible=nomeParts.slice(0,isExpanded?nomeParts.length:Math.min(3,nomeParts.length)).map(esc);
@@ -1282,8 +1290,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <td style="font-family:var(--mono);font-size:.67rem;color:var(--text3);white-space:nowrap">${esc(d.cod)}</td>
         <td class="sku-cell editable" data-field="sku" contenteditable="false">${skuHtml}</td>
         <td class="num-cell liq-cell ${liqClass} editable" data-field="liq" contenteditable="false">${d.liq!=null?liqVal:'<span class="cell-dash">—</span>'}</td>
-        <td class="num-cell comm-cell">${d.comm!=null?fmt(d.comm):'<span class="cell-dash">—</span>'}</td>
-        <td class="num-cell comm-cell">${d.commPct!=null?d.commPct.toFixed(1)+'%':'<span class="cell-dash">—</span>'}</td>
+        <td class="num-cell comm-cell">${d.comm!=null?`${fmt(d.comm)}<span class="comm-pct">${d.commPct!=null?d.commPct.toFixed(1)+'%':''}</span>`:'<span class="cell-dash">—</span>'}</td>
         <td style="padding:0 .2rem;text-align:center"><button class="del-btn" title="Remover linha" aria-label="Remover linha">✕</button></td>`;
       const idCell=tr.querySelector('.id-cell[data-copyid]');
       if(idCell) { idCell.addEventListener('click',()=>{ const val=idCell.dataset.copyid; navigator.clipboard.writeText(val).then(()=>{ idCell.classList.add('copied'); const orig=idCell.textContent; idCell.textContent='✓ Copiado!'; setTimeout(()=>{ idCell.textContent=orig; idCell.classList.remove('copied'); },1800); }); }); }
@@ -1582,7 +1589,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if(sortCol===col)sortDir*=-1; else{sortCol=col;sortDir=1;}
       document.querySelectorAll('th').forEach(t=>t.classList.remove('sorted-asc','sorted-desc'));
       th.classList.add(sortDir===1?'sorted-asc':'sorted-desc');
-      const keys=['site','id','prod','frete','total','nome','status','cod','sku','liq','comm','commPct'];
+      const keys=['site','id','prod','frete','total','nome','status','cod','sku','liq','comm'];
       const key=keys[col];
       allRows.sort((a,b)=>{ const av=a[key],bv=b[key]; if(typeof av==='number'&&typeof bv==='number')return(av-bv)*sortDir; return String(av).localeCompare(String(bv))*sortDir; });
       renderAll();
@@ -2465,11 +2472,24 @@ document.addEventListener('DOMContentLoaded', () => {
   const API_STATUS_KEY='proc_api_status_v1';
   function loadApiStatus(){ try{ const raw=localStorage.getItem(API_STATUS_KEY); return raw?JSON.parse(raw):null; }catch(e){ return null; } }
   function saveApiStatus(status){ try{ localStorage.setItem(API_STATUS_KEY, JSON.stringify(status)); }catch(e){ console.error('Falha ao salvar status da API:',e); } }
+  // O backend manda o NOME do canal em run.marketplaces[].marketplace (ex.: "Shopee",
+  // "Mercado Livre"), não o código de 2 letras usado no resto da página — por isso
+  // normaliza por nome (sem acento/espaço/maiúsculas) e também aceita o código, caso
+  // um dia o backend passe a mandar ele direto.
+  function marketplaceCodeFrom(value){
+    const n=String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z]/g,'');
+    if(n==='SH'||n==='SHOPEE') return 'SH';
+    if(n==='ML'||n==='MERCADOLIVRE'||n==='MERCADOPAGO') return 'ML';
+    if(n==='AZ'||n==='AMAZON') return 'AZ';
+    if(n==='NS'||n==='NUVEMSHOP') return 'NS';
+    if(n==='EV'||n==='ESTANTEVIRTUAL') return 'EV';
+    return n;
+  }
   function renderApiStatus(status){
     const row=document.getElementById('apiOrdersChannelStatus');
     if(row){
       const chans=(status&&Array.isArray(status.channels))?status.channels:[];
-      const byCode={}; chans.forEach(c=>{ byCode[String(c.marketplace||'').toUpperCase()]=c; });
+      const byCode={}; chans.forEach(c=>{ byCode[marketplaceCodeFrom(c.marketplace)]=c; });
       const pill=code=>{
         const c=byCode[code];
         if(!c) return `<span class="api-status-pill muted" title="Sem dado desta consulta">${code} —</span>`;

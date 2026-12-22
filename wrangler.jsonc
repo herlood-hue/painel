@@ -1,0 +1,12 @@
+{
+  "name": "painel-pedidos",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": ["/integrador", "/integrador/*"],
+    "html_handling": "auto-trailing-slash"
+  },
+  "routes": [{ "pattern": "pedidos.seboparaibuna.com.br", "custom_domain": true }]
+}

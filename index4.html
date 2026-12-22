@@ -405,6 +405,7 @@ tr:hover .del-btn,.del-btn:focus-visible{opacity:.7}
     <button type="button" id="apiOrdersOpen" class="upload-btn" style="width:100%;cursor:pointer;background:var(--accent-solid);color:#fff;border:0">📥 Buscar e importar pedidos</button>
     <div class="api-status-row" id="apiOrdersChannelStatus"></div>
     <div class="sku-status" id="apiOrdersLastSync" style="margin-top:.4rem">Nenhuma consulta feita neste navegador ainda.</div>
+    <div class="sku-status" id="apiOrdersPopupWarn" style="display:none;margin-top:.4rem;color:#d97706"></div>
   </div>
 
   <div class="sidebar-section">
@@ -800,6 +801,13 @@ document.addEventListener('DOMContentLoaded', () => {
   // Pedidos com mais de 3 itens começam recolhidos; o estado só vive em memória
   // (não é salvo no autosave nem em localStorage), por índice da linha em allRows.
   const expandedRows = new Set();
+
+  // Painéis externos abertos junto com "Buscar e importar pedidos" (só abre —
+  // não lê, não preenche, não automatiza nada neles).
+  const PAINEIS_EXTERNOS=[
+    {label:'Estante Virtual', url:'https://livreiro.estantevirtual.com.br/vendas?termo=&periodo=total&status=standby&forma_pagamento=todas&carrier=&envio='},
+    {label:'UpSeller', url:'https://app.upseller.com/pt/order/to-ship'}
+  ];
 
   const fmt = v => { if (v===''||v==null) return ''; const n=typeof v==='string'?parseFloat(v.replace(',','.')):Number(v); return isNaN(n)?String(v):n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); };
   // Escapa qualquer valor vindo de pedidos (API ou arquivo) antes de entrar em
@@ -2778,7 +2786,23 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }catch(err){feedback.textContent='Falha ao sincronizar central diária: '+String(err.message||err);body.innerHTML='<tr><td colspan="9" style="padding:20px;text-align:center">Não foi possível atualizar os pedidos.</td></tr>';}
   }
-  document.getElementById('apiOrdersOpen')?.addEventListener('click',()=>{apiEnsureModal();const modal=document.getElementById('apiOrdersModal');modal.style.display='flex';modal.querySelector('#apiOrdersClose')?.focus();apiFetchOrders();});
+  // Chama window.open logo no começo do clique, antes de qualquer await (senão o
+  // Chrome bloqueia as abas). O Chrome pode deixar abrir só uma por clique; se
+  // alguma vier bloqueada (window.open devolve null), mostra um aviso persistente
+  // com os links. A consulta à API segue igual nos dois casos.
+  function abrirPaineisExternos(){
+    const blocked=PAINEIS_EXTERNOS.filter(p=>!window.open(p.url,'_blank','noopener'));
+    const warn=document.getElementById('apiOrdersPopupWarn');
+    if(!warn)return;
+    if(blocked.length){
+      warn.innerHTML='⚠ Pop-up bloqueado. Permita pop-ups para pedidossebo.netlify.app (ícone na barra de endereço → Sempre permitir) e clique de novo, ou abra direto: '+
+        blocked.map(p=>'<a href="'+esc(p.url)+'" target="_blank" rel="noopener">'+esc(p.label)+'</a>').join(' · ');
+      warn.style.display='block';
+    } else {
+      warn.style.display='none';
+    }
+  }
+  document.getElementById('apiOrdersOpen')?.addEventListener('click',()=>{abrirPaineisExternos();apiEnsureModal();const modal=document.getElementById('apiOrdersModal');modal.style.display='flex';modal.querySelector('#apiOrdersClose')?.focus();apiFetchOrders();});
 
   // ── ETIQUETAS SHOPEE ─────────────────────────────────────────────────────
   // O backend devolve o ZPL térmico da Shopee (uma imagem ~DG com a etiqueta

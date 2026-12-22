@@ -127,12 +127,6 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
 .clear-mkt-btn{padding:.38rem .45rem;font-size:.72rem;font-family:var(--font);background:rgba(240,92,92,.1);border:1px solid rgba(240,92,92,.3);color:var(--red-text);border-radius:6px;cursor:pointer;transition:all .15s;white-space:nowrap}
 .clear-mkt-btn:hover{background:rgba(240,92,92,.22)}
 .mkt-count{font-size:.68rem;font-family:var(--mono);color:var(--text3);margin-top:.3rem;min-height:.85rem}
-.comm-grid{display:grid;grid-template-columns:1fr 1fr;gap:.35rem}
-.comm-item{display:flex;flex-direction:column;gap:.15rem}
-.comm-item label{font-size:.63rem;font-weight:600;color:var(--text3)}
-.comm-input-wrap{display:flex;align-items:center;background:var(--bg3);border:1px solid var(--border);border-radius:6px;overflow:hidden}
-.comm-input-wrap input{flex:1;background:none;border:none;padding:.28rem .4rem;min-height:26px;font-size:.76rem;font-family:var(--mono);color:var(--text);width:0;cursor:default}
-.comm-input-wrap span{padding:.28rem .4rem;font-size:.66rem;font-family:var(--mono);color:var(--text3);background:var(--bg4);border-left:1px solid var(--border)}
 .main-actions{display:flex;align-items:center;gap:.4rem;margin-left:auto;flex-shrink:0}
 .action-btn{padding:.38rem .75rem;min-height:32px;font-size:.73rem;font-weight:600;font-family:var(--font);border:none;border-radius:7px;cursor:pointer;transition:all .15s}
 .btn-green{background:var(--green);color:#0a1f14}.btn-green:hover{background:var(--green2)}
@@ -491,12 +485,6 @@ tr:hover .del-btn,.del-btn:focus-visible{opacity:.7}
       </div>
     </div>
   </details>
-
-  <div class="sidebar-section" id="avgSection" style="display:none">
-    <div class="section-label">📊 Média de Comissões</div>
-    <div class="comm-grid" id="avgGrid"></div>
-    <div style="margin-top:.45rem;font-size:.62rem;color:var(--text3);line-height:1.5">SH/ML: taxa real da planilha · AZ: total × 15%</div>
-  </div>
 </aside>
 
 <div class="main">
@@ -1317,7 +1305,7 @@ document.addEventListener('DOMContentLoaded', () => {
           }
           td.contentEditable='true'; td.focus(); const range=document.createRange(); range.selectNodeContents(td); const sel=window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
         });
-        const saveEdit=()=>{ if(td.contentEditable!=='true') return; td.contentEditable='false'; const field=td.dataset.field; const raw=td.innerText.replace(/\n/g,' ').trim(); if(['prod','frete','total','liq'].includes(field)){ const num=parseFloat(raw.replace(/\./g,'').replace(',','.')); d[field]=isNaN(num)?d[field]:num; td.textContent=fmt(d[field]); } else { d[field]=raw; } tr.dataset.search=[d.id,d.nome,d.sku,d.site].join(' ').toLowerCase(); updateAvgComm(); autoSave(); };
+        const saveEdit=()=>{ if(td.contentEditable!=='true') return; td.contentEditable='false'; const field=td.dataset.field; const raw=td.innerText.replace(/\n/g,' ').trim(); if(['prod','frete','total','liq'].includes(field)){ const num=parseFloat(raw.replace(/\./g,'').replace(',','.')); d[field]=isNaN(num)?d[field]:num; td.textContent=fmt(d[field]); } else { d[field]=raw; } tr.dataset.search=[d.id,d.nome,d.sku,d.site].join(' ').toLowerCase(); autoSave(); };
         td.addEventListener('blur',saveEdit);
         td.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();saveEdit();td.blur();} if(e.key==='Escape'){td.contentEditable='false';renderAll();} });
       });
@@ -1334,7 +1322,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('emptyState').style.display=hasData?'none':'flex';
     document.getElementById('mainTable').style.display=hasData?'table':'none';
     // Atualiza contadores e botões de todas as abas
-    updateStats(); updateAvgComm(); applyFilter(); updateDeclCounts(); updateEtiqCounts();
+    updateStats(); applyFilter(); updateDeclCounts(); updateEtiqCounts();
   }
 
   function addRows(newRows) { allRows=allRows.concat(newRows); showDupPanel(detectDuplicates(allRows)); renderAll(); autoSave(); toast(`✓ ${newRows.length} pedidos adicionados`); }
@@ -1543,7 +1531,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('emptyState').style.display='flex';
     document.getElementById('mainTable').style.display='none';
     document.getElementById('dupPanel').classList.remove('visible');
-    updateStats(); updateAvgComm(); localStorage.removeItem(AUTOSAVE_KEY);
+    updateStats(); localStorage.removeItem(AUTOSAVE_KEY);
     toastUndo(`${n} pedido${n>1?'s':''} apagado${n>1?'s':''}`, ()=>{
       allRows=backupRows;
       if(backupWorkbooks)window._rawWorkbooks=backupWorkbooks;
@@ -1601,14 +1589,6 @@ document.addEventListener('DOMContentLoaded', () => {
       renderAll();
     };
   });
-
-  function updateAvgComm() {
-    const section=document.getElementById('avgSection'),grid=document.getElementById('avgGrid');
-    const cfg=[{id:'SH',label:'Shopee',color:'var(--sh-text)'},{id:'ML',label:'Mercado Livre',color:'var(--ml-text)'},{id:'AZ',label:'Amazon',color:'var(--az-text)'}];
-    let hasAny=false;
-    const items=cfg.map(p=>{ const rows=allRows.filter(r=>r.site===p.id&&r.commPct!=null); if(!rows.length)return null; hasAny=true; const avg=rows.reduce((s,r)=>s+r.commPct,0)/rows.length; return `<div class="comm-item"><label style="color:${p.color}">${p.label}</label><div class="comm-input-wrap"><input type="text" readonly value="${avg.toFixed(1)}" style="cursor:default;pointer-events:none"><span>%</span></div></div>`; }).filter(Boolean);
-    section.style.display=hasAny?'block':'none'; grid.innerHTML=items.join('');
-  }
 
   // ── NAVEGAÇÃO DE ABAS ──
   const autoDocsStarted={declaracoes:false,etiquetas:false};

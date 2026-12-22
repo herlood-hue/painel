@@ -171,7 +171,7 @@ tbody tr.hidden-row{display:none}
 .nome-sep{color:var(--text3);font-size:.6rem;display:block;line-height:1.1}
 .sku-cell{font-family:var(--mono);font-size:.75rem;color:var(--text2);white-space:normal;line-height:1.5}
 .sku-count{font-size:.59rem;font-weight:700;color:var(--text3);display:block;margin-bottom:1px;letter-spacing:.04em}
-.item-row{display:block;line-height:1.35;padding:1px 0}
+.item-row{display:block;font-size:.73rem;line-height:1.3;padding:1px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .item-row-qty{color:var(--text3);font-size:.9em}
 .items-toggle-btn{display:block;margin-top:2px;background:none;border:none;padding:0;color:var(--accent);font-size:.68rem;font-family:var(--font);cursor:pointer;text-decoration:underline}
 .items-toggle-btn:hover{opacity:.8}
@@ -1242,12 +1242,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let nomeHtml, skuHtml;
     if(paired){
+      // titulo truncado numa linha so (CSS) pra garantir que cada item ocupe a
+      // mesma altura nas duas colunas — um titulo que quebrasse em 2-3 linhas
+      // aqui mas nao no SKU desalinharia os itens seguintes da mesma linha.
       const visible=paired.slice(0,visibleCount);
-      nomeHtml=visible.map(it=>`<div class="item-row">${esc(it.nome)}</div>`).join('')+toggleBtn;
+      // espaçador invisível do mesmo tamanho do cabeçalho "COM N" do SKU, pra
+      // o primeiro item também começar na mesma altura nas duas colunas.
+      const nomeHeaderSpacer=skuHeader?`<span class="sku-count" style="visibility:hidden" aria-hidden="true">${esc(skuHeader)}</span>`:'';
+      nomeHtml=nomeHeaderSpacer+visible.map(it=>`<div class="item-row" title="${esc(it.nome)}">${esc(it.nome)}</div>`).join('')+toggleBtn;
       skuHtml=(skuHeader?`<span class="sku-count">${esc(skuHeader)}</span>`:'')+visible.map(it=>{
         const loc=it.loc?esc(it.loc):'';
         const qtySuffix=it.qty>1?` <span class="item-row-qty">(x${it.qty})</span>`:'';
-        return `<div class="item-row">${loc}${qtySuffix}</div>`;
+        return `<div class="item-row" title="${loc}">${loc}${qtySuffix}</div>`;
       }).join('');
     } else {
       const nomeVisible=nomeParts.slice(0,isExpanded?nomeParts.length:Math.min(3,nomeParts.length)).map(esc);

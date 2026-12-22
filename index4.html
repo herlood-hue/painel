@@ -154,6 +154,11 @@ tbody tr.hidden-row{display:none}
 .nome-sep{color:var(--text3);font-size:.6rem;display:block;line-height:1.1}
 .sku-cell{font-family:var(--mono);font-size:.75rem;color:var(--text2);white-space:normal;line-height:1.5}
 .sku-count{font-size:.59rem;font-weight:700;color:var(--text3);display:block;margin-bottom:1px;letter-spacing:.04em}
+.item-row{display:block;line-height:1.35;padding:1px 0}
+.item-row-qty{color:var(--text3);font-size:.9em}
+.items-toggle-btn{display:block;margin-top:2px;background:none;border:none;padding:0;color:var(--accent);font-size:.68rem;font-family:var(--font);cursor:pointer;text-decoration:underline}
+.items-toggle-btn:hover{opacity:.8}
+.cell-dash{color:var(--text3)}
 .liq-cell{font-family:var(--mono);font-weight:700;font-size:.75rem;color:var(--yellow-text)}
 .comm-cell{font-family:var(--mono);font-size:.75rem;color:var(--text3)}
 .dup-icon{color:var(--dup);margin-right:.22rem;font-size:.72rem;cursor:help}
@@ -757,6 +762,9 @@ tr:hover .del-btn,.del-btn:focus-visible{opacity:.7}
 document.addEventListener('DOMContentLoaded', () => {
 
   let skuMap = new Map(), allRows = [], activeFilter = 'ALL', searchQuery = '', sortCol = -1, sortDir = 1;
+  // Pedidos com mais de 3 itens começam recolhidos; o estado só vive em memória
+  // (não é salvo no autosave nem em localStorage), por índice da linha em allRows.
+  const expandedRows = new Set();
 
   const fmt = v => { if (v===''||v==null) return ''; const n=typeof v==='string'?parseFloat(v.replace(',','.')):Number(v); return isNaN(n)?String(v):n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); };
   // Escapa qualquer valor vindo de pedidos (API ou arquivo) antes de entrar em
@@ -1155,6 +1163,47 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // Monta o HTML das células Nome e SKU/Local pro pedido d (linha rowIdx), recolhendo
+  // pedidos com mais de 3 itens (estado em expandedRows) e, quando os dados
+  // estruturados batem 1:1 com o número de itens do nome, alinhando cada livro com
+  // seu SKU numa sub-linha própria (reaproveitando extractPickGroups, já usado na
+  // Separação). Quando não batem, mantém a exibição atual (duas listas empilhadas,
+  // só recolhidas), sem tentar adivinhar o pareamento.
+  function buildItemCellsHtml(d, rowIdx) {
+    const nomeParts=d.nome.split('\n');
+    const skuLinesRaw=d.sku.split('\n');
+    const skuHeader=(skuLinesRaw.length>1&&skuLinesRaw[0].startsWith('COM '))?skuLinesRaw[0]:null;
+    const skuLines=skuHeader?skuLinesRaw.slice(1):skuLinesRaw;
+    const itemCount=nomeParts.length;
+    const isExpanded=itemCount<=3||expandedRows.has(rowIdx);
+
+    let paired=null;
+    if(itemCount>1){
+      try{ const itens=extractPickGroups([d])[0].itens; if(itens.length===itemCount) paired=itens; }catch(e){ paired=null; }
+    }
+
+    const visibleCount=isExpanded?itemCount:Math.min(3,itemCount);
+    const hiddenCount=itemCount-visibleCount;
+    const toggleBtn=itemCount>3?`<button type="button" class="items-toggle-btn" data-row="${rowIdx}">${isExpanded?'recolher':'+'+hiddenCount+' itens'}</button>`:'';
+
+    let nomeHtml, skuHtml;
+    if(paired){
+      const visible=paired.slice(0,visibleCount);
+      nomeHtml=visible.map(it=>`<div class="item-row">${esc(it.nome)}</div>`).join('')+toggleBtn;
+      skuHtml=(skuHeader?`<span class="sku-count">${esc(skuHeader)}</span>`:'')+visible.map(it=>{
+        const loc=it.loc?esc(it.loc):'';
+        const qtySuffix=it.qty>1?` <span class="item-row-qty">(x${it.qty})</span>`:'';
+        return `<div class="item-row">${loc}${qtySuffix}</div>`;
+      }).join('');
+    } else {
+      const nomeVisible=nomeParts.slice(0,isExpanded?nomeParts.length:Math.min(3,nomeParts.length)).map(esc);
+      nomeHtml=(nomeVisible.length>1?nomeVisible.map((n,i)=>i<nomeVisible.length-1?`${n}<span class="nome-sep">;</span>`:n).join(''):nomeVisible[0])+toggleBtn;
+      const skuVisible=skuLines.slice(0,isExpanded?skuLines.length:Math.min(3,skuLines.length)).map(esc);
+      skuHtml=(skuHeader?`<span class="sku-count">${esc(skuHeader)}</span>`:'')+skuVisible.join('<br>');
+    }
+    return {nomeHtml, skuHtml, itemCount};
+  }
+
   function renderAll() {
     const tbody=document.getElementById('dataTableBody'); tbody.innerHTML='';
     const frag=document.createDocumentFragment();
@@ -1165,11 +1214,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const dupIcon=d.isDup?`<span class="dup-icon" title="Possível duplicata">⚠</span>`:'';
       const siteCls={SH:'site-sh',ML:'site-ml',AZ:'site-az',EV:'site-ev',NS:'site-ns'}[d.site]||'';
       const liqVal=d.liq!=null?fmt(d.liq):''; const liqClass=d.liq!=null?(d.liq>=0?'num-pos':'num-neg'):'';
-      const nomeParts=d.nome.split('\n').map(esc);
-      const nomeHtml=nomeParts.length>1?nomeParts.map((n,i)=>i<nomeParts.length-1?`${n}<span class="nome-sep">;</span>`:n).join(''):nomeParts[0];
-      const skuLines=d.sku.split('\n').map(esc); let skuHtml='';
-      if(skuLines.length>1&&skuLines[0].startsWith('COM ')) { skuHtml=`<span class="sku-count">${skuLines[0]}</span>`+skuLines.slice(1).join('<br>'); }
-      else { skuHtml=skuLines.join('<br>'); }
+      const {nomeHtml, skuHtml}=buildItemCellsHtml(d, rowIdx);
       const idEsc=esc(d.id), orderSuffix=d.orderNumber!=null&&d.site==='NS' ? ' - #'+esc(d.orderNumber) : '';
       tr.innerHTML=`
         <td style="padding:0 .3rem;text-align:center"><span class="drag-handle" title="Arrastar para reordenar">⠿</span></td>
@@ -1182,14 +1227,29 @@ document.addEventListener('DOMContentLoaded', () => {
         <td class="editable" style="font-size:.67rem;color:var(--text3);white-space:nowrap" data-field="status" contenteditable="false">${esc(d.status)}</td>
         <td style="font-family:var(--mono);font-size:.67rem;color:var(--text3);white-space:nowrap">${esc(d.cod)}</td>
         <td class="sku-cell editable" data-field="sku" contenteditable="false">${skuHtml}</td>
-        <td class="num-cell liq-cell ${liqClass} editable" data-field="liq" contenteditable="false">${liqVal}</td>
-        <td class="num-cell comm-cell">${d.comm!=null?fmt(d.comm):''}</td>
-        <td class="num-cell comm-cell">${d.commPct!=null?d.commPct.toFixed(1)+'%':''}</td>
+        <td class="num-cell liq-cell ${liqClass} editable" data-field="liq" contenteditable="false">${d.liq!=null?liqVal:'<span class="cell-dash">—</span>'}</td>
+        <td class="num-cell comm-cell">${d.comm!=null?fmt(d.comm):'<span class="cell-dash">—</span>'}</td>
+        <td class="num-cell comm-cell">${d.commPct!=null?d.commPct.toFixed(1)+'%':'<span class="cell-dash">—</span>'}</td>
         <td style="padding:0 .2rem;text-align:center"><button class="del-btn" title="Remover linha" aria-label="Remover linha">✕</button></td>`;
       const idCell=tr.querySelector('.id-cell[data-copyid]');
       if(idCell) { idCell.addEventListener('click',()=>{ const val=idCell.dataset.copyid; navigator.clipboard.writeText(val).then(()=>{ idCell.classList.add('copied'); const orig=idCell.textContent; idCell.textContent='✓ Copiado!'; setTimeout(()=>{ idCell.textContent=orig; idCell.classList.remove('copied'); },1800); }); }); }
+      tr.querySelectorAll('.items-toggle-btn').forEach(btn=>{
+        btn.addEventListener('click', e=>{ e.stopPropagation(); if(expandedRows.has(rowIdx)) expandedRows.delete(rowIdx); else expandedRows.add(rowIdx); renderAll(); });
+      });
       tr.querySelectorAll('td.editable').forEach(td=>{
-        td.addEventListener('dblclick',()=>{ if(td.contentEditable==='true') return; td.contentEditable='true'; td.focus(); const range=document.createRange(); range.selectNodeContents(td); const sel=window.getSelection(); sel.removeAllRanges(); sel.addRange(range); });
+        td.addEventListener('dblclick',()=>{
+          if(td.contentEditable==='true') return;
+          const field=td.dataset.field;
+          // Nome/SKU recolhidos (>3 itens): expande antes de editar, pra abrir o texto completo.
+          if((field==='nome'||field==='sku')&&!expandedRows.has(rowIdx)){
+            expandedRows.add(rowIdx);
+            const cells=buildItemCellsHtml(d, rowIdx);
+            const nomeTd=tr.querySelector('.nome-cell'), skuTd=tr.querySelector('.sku-cell');
+            if(nomeTd) nomeTd.innerHTML=cells.nomeHtml;
+            if(skuTd) skuTd.innerHTML=cells.skuHtml;
+          }
+          td.contentEditable='true'; td.focus(); const range=document.createRange(); range.selectNodeContents(td); const sel=window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+        });
         const saveEdit=()=>{ if(td.contentEditable!=='true') return; td.contentEditable='false'; const field=td.dataset.field; const raw=td.innerText.replace(/\n/g,' ').trim(); if(['prod','frete','total','liq'].includes(field)){ const num=parseFloat(raw.replace(/\./g,'').replace(',','.')); d[field]=isNaN(num)?d[field]:num; td.textContent=fmt(d[field]); } else { d[field]=raw; } tr.dataset.search=[d.id,d.nome,d.sku,d.site].join(' ').toLowerCase(); updateAvgComm(); autoSave(); };
         td.addEventListener('blur',saveEdit);
         td.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();saveEdit();td.blur();} if(e.key==='Escape'){td.contentEditable='false';renderAll();} });

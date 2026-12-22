@@ -2607,6 +2607,10 @@ document.addEventListener('DOMContentLoaded', () => {
           if(o.productSubtotal!=null&&Number.isFinite(Number(o.productSubtotal))){existingRow.prod=Number(o.productSubtotal);financialsUpdated=true;}
           if(site==='NS'&&o.buyerShippingRevenue!=null&&Number.isFinite(Number(o.buyerShippingRevenue))){existingRow.frete=Number(o.buyerShippingRevenue);existingRow.total=Number(existingRow.prod||0)+existingRow.frete;financialsUpdated=true;}
           if(site==='NS'&&o.orderNumber!=null&&String(existingRow.orderNumber??'')!==String(o.orderNumber)){existingRow.orderNumber=o.orderNumber;financialsUpdated=true;}
+          // Pedido ML importado antes de a conta ter um código (ex.: "ML-1") definido:
+          // quando a consulta já trouxer o código, atualiza o Cód. como se fosse um
+          // dado financeiro (mesmo padrão das linhas acima).
+          if(site==='ML'&&o.accountCode&&String(existingRow.cod)!==String(o.accountCode)){existingRow.cod=String(o.accountCode);financialsUpdated=true;}
         }
         if(imagesAdded||financialsUpdated||(['SH','ML','NS'].includes(site)&&existingRow&&items.some(it=>String(it.imageUrl||'').trim()))){enriched++;}
         else duplicates.push(site+' #'+externalId+' (já importado; sem novos dados)');
@@ -2637,7 +2641,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const apiTotal=apiProductSubtotal+apiBuyerShipping;
       // Amazon: a API de pedidos não informa as taxas; aplica a mesma estimativa da planilha (total × 15%).
       const azEstimate=site==='AZ'&&apiCommission==null&&apiNet==null;
-      prepared.push({site:site,id:site==='ML'?'#'+externalId:externalId,orderNumber:site==='NS'?(o.orderNumber??null):null,prod:apiProductSubtotal,frete:apiBuyerShipping,total:apiTotal,nome:names.join('\n'),status:'PAGO',cod:site,sku:skuDisplay,comm:azEstimate?apiTotal*0.15:apiCommission,commPct:azEstimate?15:apiCommissionPct,liq:azEstimate?apiTotal*0.85:apiNet,_azCommEstimated:azEstimate||undefined,_apiImported:true,_apiItems:items,_rawSkus:rawSkus});
+      // cod mostra ML-1/ML-2 quando a conta tiver um código definido (site continua
+      // 'ML' sempre — filtros, contagens, cores, etiquetas e Separação não mudam).
+      const cod=site==='ML'&&o.accountCode?String(o.accountCode):site;
+      prepared.push({site:site,id:site==='ML'?'#'+externalId:externalId,orderNumber:site==='NS'?(o.orderNumber??null):null,prod:apiProductSubtotal,frete:apiBuyerShipping,total:apiTotal,nome:names.join('\n'),status:'PAGO',cod:cod,sku:skuDisplay,comm:azEstimate?apiTotal*0.15:apiCommission,commPct:azEstimate?15:apiCommissionPct,liq:azEstimate?apiTotal*0.85:apiNet,_azCommEstimated:azEstimate||undefined,_apiImported:true,_apiItems:items,_rawSkus:rawSkus});
       existing.add(idKey);
     });
     if(!prepared.length&&!enriched){
@@ -2711,7 +2718,8 @@ document.addEventListener('DOMContentLoaded', () => {
           (o.net!=null&&existingRow.liq==null)||
           (o.productSubtotal!=null&&existingRow.prod==null)||
           (site==='NS'&&o.buyerShippingRevenue!=null&&(existingRow.frete==null||Number(existingRow.frete)!==Number(o.buyerShippingRevenue)))||
-          (site==='NS'&&o.orderNumber!=null&&String(existingRow.orderNumber??'')!==String(o.orderNumber))
+          (site==='NS'&&o.orderNumber!=null&&String(existingRow.orderNumber??'')!==String(o.orderNumber))||
+          (site==='ML'&&o.accountCode&&String(existingRow.cod)!==String(o.accountCode))
         );
         const hasMissingImage=duplicate&&['SH','ML','NS'].includes(site)&&items.some((it,index)=>String(it.imageUrl||'').trim()&&!String(existingRow?._rawSkus?.[index]?.imageUrl||'').trim());
         const canEnrich=hasMissingImage||hasMissingFinancial;

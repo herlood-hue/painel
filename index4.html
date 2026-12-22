@@ -115,11 +115,6 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
 .comm-input-wrap input{flex:1;background:none;border:none;padding:.28rem .4rem;min-height:26px;font-size:.76rem;font-family:var(--mono);color:var(--text);width:0;cursor:default}
 .comm-input-wrap span{padding:.28rem .4rem;font-size:.66rem;font-family:var(--mono);color:var(--text3);background:var(--bg4);border-left:1px solid var(--border)}
 .main-header{padding:.75rem 1.25rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:.75rem;background:var(--bg2);flex-shrink:0;flex-wrap:wrap}
-.stats-row{display:flex;gap:.5rem;flex:1;flex-wrap:wrap}
-.stat-chip{display:flex;align-items:center;gap:.3rem;font-size:.7rem;background:var(--bg3);border:1px solid var(--border);border-radius:20px;padding:.22rem .55rem}
-.stat-chip .dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
-.stat-chip .val{font-weight:700;font-family:var(--mono);color:var(--text)}.stat-chip .lbl{color:var(--text3)}
-.dup-chip{border-color:rgba(248,113,113,.4);background:rgba(248,113,113,.07)}.dup-chip .dot{background:var(--dup)}.dup-chip .val{color:var(--dup)}
 .main-actions{display:flex;gap:.4rem;margin-left:auto;flex-shrink:0}
 .action-btn{padding:.38rem .75rem;font-size:.73rem;font-weight:600;font-family:var(--font);border:none;border-radius:7px;cursor:pointer;transition:all .15s}
 .btn-green{background:var(--green);color:#0a1f14}.btn-green:hover{background:var(--green2)}
@@ -127,11 +122,15 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
 .btn-accent{background:var(--accent);color:#fff}.btn-accent:hover{background:var(--accent2)}
 .btn-purple{background:rgba(167,139,250,.15);border:1px solid rgba(167,139,250,.4);color:var(--purple-text)}.btn-purple:hover{background:rgba(167,139,250,.25)}
 .filter-bar{padding:.5rem 1.25rem;border-bottom:1px solid var(--border);display:flex;gap:.4rem;align-items:center;background:var(--bg2);flex-shrink:0;flex-wrap:wrap}
-.filter-btn{padding:.22rem .55rem;min-height:26px;font-size:.68rem;font-weight:600;font-family:var(--font);background:var(--bg3);border:1px solid var(--border);color:var(--text2);border-radius:20px;cursor:pointer;transition:all .15s}
+.filter-btn{display:inline-flex;align-items:center;gap:.32rem;padding:.22rem .55rem;min-height:26px;font-size:.68rem;font-weight:600;font-family:var(--font);background:var(--bg3);border:1px solid var(--border);color:var(--text2);border-radius:20px;cursor:pointer;transition:all .15s}
 .filter-btn.active{color:#fff;border-color:transparent}
 .filter-btn.all.active{background:var(--accent)}.filter-btn.sh.active{background:var(--sh)}.filter-btn.ml.active{background:#b8960a;color:#0a0800}.filter-btn.az.active{background:var(--az);color:#051020}.filter-btn.ev.active{background:var(--green2);color:#021408}.filter-btn.ns.active{background:var(--ns);color:#fff}.filter-btn.dup.active{background:var(--dup)}
 .filter-btn:hover:not(.active){background:var(--bg4);color:var(--text)}
-.search-wrap{margin-left:auto;position:relative}.search-wrap input{padding:.25rem .6rem .25rem 1.65rem;min-height:26px;font-size:.7rem;font-family:var(--font);background:var(--bg3);border:1px solid var(--border);color:var(--text);border-radius:20px;width:165px;transition:all .2s}.search-wrap input:focus{border-color:var(--border2);width:205px}.search-wrap::before{content:'⌕';position:absolute;left:.5rem;top:50%;transform:translateY(-50%);color:var(--text3);font-size:.9rem;pointer-events:none}
+.filter-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.filter-count{font-family:var(--mono);font-weight:700;opacity:.8}
+.filter-btn.zero-count{opacity:.45}
+.filter-btn.zero-count:hover{opacity:.8}
+.search-wrap{margin-left:auto;position:relative;flex:1 1 180px;max-width:260px}.search-wrap input{padding:.25rem .6rem .25rem 1.65rem;min-height:26px;font-size:.7rem;font-family:var(--font);background:var(--bg3);border:1px solid var(--border);color:var(--text);border-radius:20px;width:100%;min-width:180px;box-sizing:border-box;transition:all .2s}.search-wrap input:focus{border-color:var(--border2)}.search-wrap::before{content:'⌕';position:absolute;left:.5rem;top:50%;transform:translateY(-50%);color:var(--text3);font-size:.9rem;pointer-events:none}
 .table-area{flex:1;overflow:auto;min-height:0}
 table{width:100%;border-collapse:collapse;font-size:.75rem}
 thead tr{position:sticky;top:0;z-index:5}
@@ -480,15 +479,6 @@ tr:hover .del-btn,.del-btn:focus-visible{opacity:.7}
   <!-- ════ ABA PEDIDOS ════ -->
   <div class="tab-panel active" id="tab-pedidos">
   <div class="main-header">
-    <div class="stats-row">
-      <div class="stat-chip"><div class="dot" style="background:var(--text3)"></div><span class="val" id="stat-total">0</span><span class="lbl">pedidos</span></div>
-      <div class="stat-chip"><div class="dot" style="background:var(--sh)"></div><span class="val" id="stat-sh">0</span><span class="lbl">SH</span></div>
-      <div class="stat-chip"><div class="dot" style="background:var(--ml)"></div><span class="val" id="stat-ml">0</span><span class="lbl">ML</span></div>
-      <div class="stat-chip"><div class="dot" style="background:var(--az)"></div><span class="val" id="stat-az">0</span><span class="lbl">AZ</span></div>
-      <div class="stat-chip"><div class="dot" style="background:var(--ev)"></div><span class="val" id="stat-ev">0</span><span class="lbl">EV</span></div>
-      <div class="stat-chip"><div class="dot" style="background:var(--ns)"></div><span class="val" id="stat-ns">0</span><span class="lbl">NS</span></div>
-      <div class="stat-chip dup-chip" id="dupChip" style="display:none"><div class="dot"></div><span class="val" id="stat-dup">0</span><span class="lbl">dup.</span></div>
-    </div>
     <div class="main-actions">
       <button class="action-btn btn-red" id="clearBtn">Limpar Tudo</button>
       <button class="action-btn btn-purple" id="pickBtn">📋 Separação</button>
@@ -498,13 +488,13 @@ tr:hover .del-btn,.del-btn:focus-visible{opacity:.7}
   </div>
   <div class="dup-panel" id="dupPanel"></div>
   <div class="filter-bar">
-    <button class="filter-btn all active" data-filter="ALL">Todos</button>
-    <button class="filter-btn sh" data-filter="SH">Shopee</button>
-    <button class="filter-btn ml" data-filter="ML">Mercado Livre</button>
-    <button class="filter-btn az" data-filter="AZ">Amazon</button>
-    <button class="filter-btn ev" data-filter="EV">Estante Virtual</button>
-    <button class="filter-btn ns" data-filter="NS">Nuvemshop</button>
-    <button class="filter-btn dup" data-filter="DUP" id="filterDupBtn" style="display:none">⚠ Duplicatas</button>
+    <button class="filter-btn all active" data-filter="ALL">Todos <span class="filter-count" id="stat-total">0</span></button>
+    <button class="filter-btn sh" data-filter="SH"><span class="filter-dot" style="background:var(--sh)"></span>Shopee <span class="filter-count" id="stat-sh">0</span></button>
+    <button class="filter-btn ml" data-filter="ML"><span class="filter-dot" style="background:var(--ml)"></span>Mercado Livre <span class="filter-count" id="stat-ml">0</span></button>
+    <button class="filter-btn az" data-filter="AZ"><span class="filter-dot" style="background:var(--az)"></span>Amazon <span class="filter-count" id="stat-az">0</span></button>
+    <button class="filter-btn ev" data-filter="EV"><span class="filter-dot" style="background:var(--ev)"></span>Estante Virtual <span class="filter-count" id="stat-ev">0</span></button>
+    <button class="filter-btn ns" data-filter="NS"><span class="filter-dot" style="background:var(--ns)"></span>Nuvemshop <span class="filter-count" id="stat-ns">0</span></button>
+    <button class="filter-btn dup" data-filter="DUP" id="filterDupBtn" style="display:none">⚠ Duplicatas <span class="filter-count" id="stat-dup">0</span></button>
     <div class="search-wrap"><input type="text" id="searchInput" placeholder="Buscar pedido, produto…"></div>
   </div>
   <div class="table-area">
@@ -1141,15 +1131,15 @@ document.addEventListener('DOMContentLoaded', () => {
   function updateStats() {
     document.getElementById('stat-total').textContent=allRows.length;
     ['SH','ML','AZ','EV','NS'].forEach(s=>{
-      const statEl=document.getElementById('stat-'+s.toLowerCase()); if(statEl) statEl.textContent=allRows.filter(r=>r.site===s).length;
       const n=allRows.filter(r=>r.site===s).length;
+      const statEl=document.getElementById('stat-'+s.toLowerCase()); if(statEl) statEl.textContent=n;
+      const filterBtn=document.querySelector(`.filter-btn[data-filter="${s}"]`); if(filterBtn) filterBtn.classList.toggle('zero-count',n===0);
       const el=document.getElementById('count-'+s); if(el) el.textContent=n>0?`${n} pedido${n>1?'s':''} carregado${n>1?'s':''}`:'';
       const mktId={SH:'mkt-sh',ML:'mkt-ml',AZ:'mkt-az',EV:'mkt-ev'}[s];
       const mktEl=mktId?document.getElementById(mktId):null; if(mktEl)mktEl.classList.toggle('has-data',n>0);
     });
     const dups=allRows.filter(r=>r.isDup).length;
     document.getElementById('stat-dup').textContent=dups;
-    document.getElementById('dupChip').style.display=dups>0?'flex':'none';
     document.getElementById('filterDupBtn').style.display=dups>0?'inline-flex':'none';
   }
 
@@ -2846,6 +2836,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ── AUTO-LOAD ao iniciar ──────────────────────────────────────────────────
   autoLoad();
+  updateStats(); // garante os filtros já nascerem com as contagens certas (ex.: 0 apagado) mesmo sem sessão restaurada
 
 }); // end DOMContentLoaded
 </script>

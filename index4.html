@@ -2583,7 +2583,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if(existing.has(idKey)){
         const existingRow=allRows.find(r=>String(r.site)+'|'+String(r.id).replace(/^#/,'').toLowerCase()===idKey);
         let imagesAdded=0,financialsUpdated=false;
-        if(['SH','ML','NS'].includes(site)&&existingRow){
+        if(['SH','ML','NS','AZ'].includes(site)&&existingRow){
           if(!Array.isArray(existingRow._rawSkus)) existingRow._rawSkus=[];
           items.forEach((it,index)=>{
             const imageUrl=String(it.imageUrl||'').trim();
@@ -2616,7 +2616,7 @@ document.addEventListener('DOMContentLoaded', () => {
           // dado financeiro (mesmo padrão das linhas acima).
           if(site==='ML'&&o.accountCode&&String(existingRow.cod)!==String(o.accountCode)){existingRow.cod=String(o.accountCode);financialsUpdated=true;}
         }
-        if(imagesAdded||financialsUpdated||(['SH','ML','NS'].includes(site)&&existingRow&&items.some(it=>String(it.imageUrl||'').trim()))){enriched++;}
+        if(imagesAdded||financialsUpdated||(['SH','ML','NS','AZ'].includes(site)&&existingRow&&items.some(it=>String(it.imageUrl||'').trim()))){enriched++;}
         else duplicates.push(site+' #'+externalId+' (já importado; sem novos dados)');
         return;
       }
@@ -2729,7 +2729,7 @@ document.addEventListener('DOMContentLoaded', () => {
           (site==='NS'&&o.orderNumber!=null&&String(existingRow.orderNumber??'')!==String(o.orderNumber))||
           (site==='ML'&&o.accountCode&&String(existingRow.cod)!==String(o.accountCode))
         );
-        const hasMissingImage=duplicate&&['SH','ML','NS'].includes(site)&&items.some((it,index)=>String(it.imageUrl||'').trim()&&!String(existingRow?._rawSkus?.[index]?.imageUrl||'').trim());
+        const hasMissingImage=duplicate&&['SH','ML','NS','AZ'].includes(site)&&items.some((it,index)=>String(it.imageUrl||'').trim()&&!String(existingRow?._rawSkus?.[index]?.imageUrl||'').trim());
         const canEnrich=hasMissingImage||hasMissingFinancial;
         // Pedido SH (envio organizado) ou ML que já apareceu nesta aba (antes de
         // um "Limpar tudo"/novo ciclo): não volta sozinho como "novo" — só se a

@@ -868,7 +868,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function downloadBackup(){
     const snapshot={app:'Sebo Paraibuna — Processador',version:1,exportedAt:new Date().toISOString(),rows:allRows};
     const blob=new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'});
-    saveAs(blob,'Backup_Pedidos_'+new Date().toLocaleDateString('pt-BR').replace(/\\//g,'-')+'.json');
+    saveAs(blob,'Backup_Pedidos_'+new Date().toLocaleDateString('pt-BR').replace(/\//g,'-')+'.json');
     setBackupStatus('✓ Backup baixado com '+allRows.length+' pedidos. Guarde o arquivo em local seguro.');
   }
   async function importBackup(file){
@@ -1302,24 +1302,41 @@ document.addEventListener('DOMContentLoaded', () => {
         <td style="padding:0 .2rem;text-align:center"><button class="del-btn" title="Remover linha" aria-label="Remover linha">✕</button></td>`;
       const idCell=tr.querySelector('.id-cell[data-copyid]');
       if(idCell) { idCell.addEventListener('click',()=>{ const val=idCell.dataset.copyid; navigator.clipboard.writeText(val).then(()=>{ idCell.classList.add('copied'); const orig=idCell.textContent; idCell.textContent='✓ Copiado!'; setTimeout(()=>{ idCell.textContent=orig; idCell.classList.remove('copied'); },1800); }); }); }
-      tr.querySelectorAll('.items-toggle-btn').forEach(btn=>{
-        btn.addEventListener('click', e=>{ e.stopPropagation(); if(expandedRows.has(rowIdx)) expandedRows.delete(rowIdx); else expandedRows.add(rowIdx); renderAll(); });
-      });
+      // No <tr> (e não no botão): as células são remontadas ao editar e o botão é recriado.
+      tr.addEventListener('click', e=>{ if(!e.target.closest('.items-toggle-btn')) return; e.stopPropagation(); if(expandedRows.has(rowIdx)) expandedRows.delete(rowIdx); else expandedRows.add(rowIdx); renderAll(); });
+      const refreshItemCells=()=>{
+        const cells=buildItemCellsHtml(d, rowIdx);
+        const nomeTd=tr.querySelector('.nome-cell'), skuTd=tr.querySelector('.sku-cell');
+        if(nomeTd&&nomeTd.contentEditable!=='true') nomeTd.innerHTML=cells.nomeHtml;
+        if(skuTd&&skuTd.contentEditable!=='true') skuTd.innerHTML=cells.skuHtml;
+      };
+      const isItems=field=>field==='nome'||field==='sku';
       tr.querySelectorAll('td.editable').forEach(td=>{
+        let startText='', startHtml='';
         td.addEventListener('dblclick',()=>{
           if(td.contentEditable==='true') return;
           const field=td.dataset.field;
-          // Nome/SKU recolhidos (>3 itens): expande antes de editar, pra abrir o texto completo.
-          if((field==='nome'||field==='sku')&&!expandedRows.has(rowIdx)){
-            expandedRows.add(rowIdx);
-            const cells=buildItemCellsHtml(d, rowIdx);
-            const nomeTd=tr.querySelector('.nome-cell'), skuTd=tr.querySelector('.sku-cell');
-            if(nomeTd) nomeTd.innerHTML=cells.nomeHtml;
-            if(skuTd) skuTd.innerHTML=cells.skuHtml;
-          }
-          td.contentEditable='true'; td.focus(); const range=document.createRange(); range.selectNodeContents(td); const sel=window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+          startHtml=td.innerHTML;
+          // Nome/SKU: edita o texto puro do pedido, um item por linha — nunca o HTML
+          // montado pra tela, que tem o botão "recolher" e os separadores.
+          if(isItems(field)){ td.textContent=d[field]; td.style.whiteSpace='pre-wrap'; }
+          td.contentEditable='true'; startText=td.innerText; td.focus(); const range=document.createRange(); range.selectNodeContents(td); const sel=window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
         });
-        const saveEdit=()=>{ if(td.contentEditable!=='true') return; td.contentEditable='false'; const field=td.dataset.field; const raw=td.innerText.replace(/\n/g,' ').trim(); if(['prod','frete','total','liq'].includes(field)){ const num=parseFloat(raw.replace(/\./g,'').replace(',','.')); d[field]=isNaN(num)?d[field]:num; td.textContent=fmt(d[field]); } else { d[field]=raw; } tr.dataset.search=[d.id,d.nome,d.sku,d.site].join(' ').toLowerCase(); autoSave(); };
+        const saveEdit=()=>{ if(td.contentEditable!=='true') return;
+          const field=td.dataset.field, typed=td.innerText;
+          td.contentEditable='false';
+          if(isItems(field)){
+            td.style.whiteSpace='';
+            if(typed!==startText){
+              const lines=typed.split('\n').map(l=>l.trim()).filter(Boolean);
+              d[field]=lines.join(String(d[field]).includes('\n')?'\n':' ');
+            }
+            refreshItemCells();
+            if(typed===startText) return;
+          } else if(typed===startText){ td.innerHTML=startHtml; return; }
+          const raw=typed.replace(/\n/g,' ').trim();
+          if(['prod','frete','total','liq'].includes(field)){ const num=parseFloat(raw.replace(/\./g,'').replace(',','.')); d[field]=isNaN(num)?d[field]:num; td.textContent=fmt(d[field]); } else if(!isItems(field)){ d[field]=raw; }
+          tr.dataset.search=[d.id,d.nome,d.sku,d.site].join(' ').toLowerCase(); autoSave(); };
         td.addEventListener('blur',saveEdit);
         td.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();saveEdit();td.blur();} if(e.key==='Escape'){td.contentEditable='false';renderAll();} });
       });

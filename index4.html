@@ -376,6 +376,10 @@ tr:hover .del-btn,.del-btn:focus-visible{opacity:.7}
 .sh-etiq-res{display:flex;align-items:center;gap:.45rem;font-size:.7rem;padding:.25rem .45rem;border:1px solid var(--border);border-radius:6px;background:var(--bg3)}
 .sh-etiq-res.ok{border-color:var(--green2)}.sh-etiq-res.err{border-color:var(--red2);color:var(--red-text)}
 .sh-etiq-res img{height:150px;width:auto;background:#fff;border:1px solid var(--border);image-rendering:pixelated}
+.ml-etiq-bar .decl-ctrl-title{color:var(--ml-text)}
+.decl-gen-ml{background:var(--ml);color:#3d2e00}.decl-gen-ml:hover:not(:disabled){background:#eab627}
+.sh-etiq-res a{font-size:.7rem;font-weight:600;color:var(--accent-solid);text-decoration:none;white-space:nowrap}
+.sh-etiq-res a:hover{text-decoration:underline}
 </style>
 </head>
 <body class="light">
@@ -686,8 +690,18 @@ tr:hover .del-btn,.del-btn:focus-visible{opacity:.7}
       <div class="sh-etiq-results" id="shEtiqResults"></div>
     </div>
     <div class="sh-etiq-bar ml-etiq-bar">
-      <div class="decl-ctrl-title" style="color:var(--ml-text)">🟡 Mercado Livre — etiqueta 10×15</div>
-      <span class="decl-status">Em preparação: primeiro vamos testar a etiqueta do Mercado Envios com um pedido real.</span>
+      <div class="decl-ctrl-title">🟡 Mercado Livre — etiqueta 10×15</div>
+      <div class="decl-ctrl-actions">
+        <button class="decl-gen-btn decl-gen-ml" id="mlEtiqGerarBtn" disabled>▶ Gerar etiquetas ML</button>
+        <button class="decl-dl-btn" id="mlEtiqImprimirBtn" style="background:var(--accent-solid);color:#fff">🖨 Imprimir</button>
+      </div>
+      <details class="sh-etiq-pick" id="mlEtiqPick">
+        <summary>Pedidos ML carregados: <span id="mlEtiqCount">0</span> · selecionados: <span id="mlEtiqSelCount">0</span></summary>
+        <label style="display:inline-flex;gap:.3rem;align-items:center;margin-top:.3rem"><input type="checkbox" id="mlEtiqAll" checked> Selecionar todos</label>
+        <div class="sh-etiq-list" id="mlEtiqList"></div>
+      </details>
+      <span class="decl-status" id="mlEtiqInfo">A etiqueta só sai com o envio pronto para imprimir no Mercado Envios.</span>
+      <div class="sh-etiq-results" id="mlEtiqResults"></div>
     </div>
   </div> <!-- /tab-etiq-shml -->
 
@@ -2130,6 +2144,7 @@ document.addEventListener('DOMContentLoaded', () => {
     azBtn.disabled=azN===0&&!azWb; evBtn.disabled=evN===0&&!evWb;
     azCnt.textContent=azN>0?'('+azN+')':''; evCnt.textContent=evN>0?'('+evN+')':'';
     shEtiqRefreshList();
+    mlEtiqRefreshList();
   }
 
   function etiqStatusSide(side,msg,type){
@@ -2994,6 +3009,113 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('shEtiqGerarBtn').addEventListener('click',shEtiqGerar);
   document.getElementById('shEtiqImprimirBtn').addEventListener('click',shEtiqImprimir);
   shEtiqRefreshList();
+
+  // ── ETIQUETAS MERCADO LIVRE ──────────────────────────────────────────────
+  // O backend devolve o PDF oficial do Mercado Envios (já em 10×15, uma
+  // etiqueta por página — confirmado no teste da Fase A com pedido real em
+  // 23/12/2026). Nada de ZPL/canvas aqui: só junta os PDFs (pdf-lib, sem
+  // redesenhar) e imprime como já faz com as declarações Amazon/Estante.
+  var ML_ORDER_RE=/^\d{6,20}$/;
+  var mlEtiqUnchecked=new Set();
+  var mlEtiqBlobs=[]; // um por envio (pedidos do mesmo pacote compartilham o mesmo PDF)
+  function mlOrderId(r){return String(r.id||'').replace(/^#/,'').trim();}
+  function mlOrderAccount(r){return (r.cod&&r.cod!=='ML')?r.cod:undefined;}
+  function mlEtiqOrders(){
+    const seen=new Set(),out=[];
+    allRows.forEach(r=>{if(r.site!=='ML')return;const id=mlOrderId(r);if(!ML_ORDER_RE.test(id)||seen.has(id))return;seen.add(id);out.push({id,account:mlOrderAccount(r)});});
+    return out;
+  }
+  function mlEtiqStatus(msg,type){const el=document.getElementById('mlEtiqInfo');if(!el)return;el.textContent=msg;el.className='decl-status'+(type?' '+type:'');}
+  function mlEtiqSelected(){return [...document.querySelectorAll('#mlEtiqList .ml-etiq-chk:checked')].map(c=>({id:c.value,account:c.dataset.account||undefined}));}
+  function mlEtiqUpdateSel(){
+    const sel=mlEtiqSelected(),all=document.querySelectorAll('#mlEtiqList .ml-etiq-chk').length;
+    document.getElementById('mlEtiqSelCount').textContent=sel.length;
+    document.getElementById('mlEtiqAll').checked=all>0&&sel.length===all;
+    document.getElementById('mlEtiqGerarBtn').disabled=sel.length===0||!!mlEtiqGerar.busy;
+  }
+  function mlEtiqRefreshList(){
+    const list=document.getElementById('mlEtiqList');if(!list||!mlEtiqUnchecked)return;
+    const orders=mlEtiqOrders();
+    document.getElementById('mlEtiqCount').textContent=orders.length;
+    list.innerHTML=orders.map(o=>'<label><input type="checkbox" class="ml-etiq-chk" value="'+esc(o.id)+'"'+(o.account?' data-account="'+esc(o.account)+'"':'')+(mlEtiqUnchecked.has(o.id)?'':' checked')+'> '+esc(o.id)+(o.account?' <small style="opacity:.6">('+esc(o.account)+')</small>':'')+'</label>').join('')||'<span style="opacity:.7">Nenhum pedido Mercado Livre carregado na aba Pedidos.</span>';
+    mlEtiqUpdateSel();
+  }
+  document.getElementById('mlEtiqList').addEventListener('change',e=>{
+    const c=e.target.closest('.ml-etiq-chk');if(!c)return;
+    if(c.checked)mlEtiqUnchecked.delete(c.value);else mlEtiqUnchecked.add(c.value);
+    mlEtiqUpdateSel();
+  });
+  document.getElementById('mlEtiqAll').addEventListener('change',e=>{
+    document.querySelectorAll('#mlEtiqList .ml-etiq-chk').forEach(c=>{c.checked=e.target.checked;if(c.checked)mlEtiqUnchecked.delete(c.value);else mlEtiqUnchecked.add(c.value);});
+    mlEtiqUpdateSel();
+  });
+
+  async function mlEtiqFetch(orders){
+    const res=await fetch(API_PROXY+'/orders/ml/labels',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({orders})});
+    if(res.status===401||res.status===403){const e=new Error('Entre no Integrador (admin) e tente de novo.');e.login=true;throw e;}
+    let data=null;try{data=await res.json();}catch(_){}
+    if(!res.ok||!data||!data.success)throw new Error((data&&data.message)||('Falha do servidor ('+res.status+')'));
+    return data.results||[];
+  }
+  // Junta os PDFs de envios diferentes num só, sem redesenhar páginas (mesma
+  // técnica de mergePdfBlobsInOrder, generalizada pra N arquivos).
+  async function mlEtiqMergePdfs(blobs){
+    if(blobs.length===1)return blobs[0];
+    const merged=await PDFLib.PDFDocument.create();
+    for(const blob of blobs){
+      const source=await PDFLib.PDFDocument.load(await blob.arrayBuffer());
+      const pages=await merged.copyPages(source,source.getPageIndices());
+      pages.forEach(page=>merged.addPage(page));
+    }
+    return new Blob([await merged.save()],{type:'application/pdf'});
+  }
+  async function mlEtiqGerar(){
+    const sel=mlEtiqSelected();if(!sel.length||mlEtiqGerar.busy)return;
+    mlEtiqGerar.busy=true;
+    const btn=document.getElementById('mlEtiqGerarBtn'),prn=document.getElementById('mlEtiqImprimirBtn'),box=document.getElementById('mlEtiqResults');
+    btn.disabled=true;prn.style.display='none';box.innerHTML='';mlEtiqBlobs=[];
+    const items=[];let okN=0,errN=0;const seenShipments=new Set();
+    try{
+      for(let i=0;i<sel.length;i+=50){
+        const chunk=sel.slice(i,i+50).map(o=>({orderId:o.id,account:o.account}));
+        mlEtiqStatus('Pedindo etiquetas ao Mercado Livre… ('+Math.min(i+50,sel.length)+'/'+sel.length+')');
+        const results=await mlEtiqFetch(chunk);
+        for(const r of results){
+          if(r.ok&&r.pdfBase64){
+            const blob=new Blob([b64ToUint8(r.pdfBase64)],{type:'application/pdf'});
+            const url=URL.createObjectURL(blob);
+            if(r.shipmentId&&!seenShipments.has(r.shipmentId)){seenShipments.add(r.shipmentId);mlEtiqBlobs.push(blob);}
+            const packMsg=(r.packOrders&&r.packOrders.length)?(' — pedidos '+[r.orderId].concat(r.packOrders).map(esc).join(' e ')+' vão no mesmo pacote'):'';
+            items.push({id:r.orderId,ok:true,url,packMsg});okN++;
+          }else{items.push({id:r.orderId,ok:false,msg:r.error||'Falha ao gerar etiqueta'});errN++;}
+        }
+      }
+      mlEtiqStatus(okN+' etiqueta(s) pronta(s)'+(errN?' · '+errN+' com problema (veja abaixo)':''),okN&&!errN?'ok':(okN?'':'err'));
+      if(okN)toast('✓ '+okN+' etiqueta(s) ML pronta(s)');
+    }catch(err){
+      mlEtiqStatus((okN?okN+' pronta(s) · ':'')+String(err.message||err),'err');
+      if(err.login)apiOpenLogin();
+    }finally{
+      mlEtiqGerar.busy=false;
+      // Sem <embed>/<iframe> pro PDF aqui: o visualizador nativo do Chrome
+      // embutido dispara "Failed to read the 'localStorage' property…" no
+      // console quando é um blob: dentro de outro documento (confirmado em
+      // teste). Abrir em aba nova (contexto de topo) não tem esse problema.
+      box.innerHTML=items.map(it=>it.ok
+        ?'<div class="sh-etiq-res ok"><a href="'+it.url+'" target="_blank" rel="noopener noreferrer">👁 ver</a><span>✓ '+esc(it.id)+esc(it.packMsg)+'</span></div>'
+        :'<div class="sh-etiq-res err"><span>✗ <b>'+esc(it.id)+'</b> — '+esc(it.msg)+'</span></div>').join('');
+      prn.style.display=mlEtiqBlobs.length?'inline-block':'none';
+      mlEtiqUpdateSel();
+    }
+  }
+  async function mlEtiqImprimir(){
+    if(!mlEtiqBlobs.length)return;
+    try{ await printPdfBlob(await mlEtiqMergePdfs(mlEtiqBlobs)); }
+    catch(err){ mlEtiqStatus('Erro ao preparar impressão: '+(err.message||err),'err'); }
+  }
+  document.getElementById('mlEtiqGerarBtn').addEventListener('click',mlEtiqGerar);
+  document.getElementById('mlEtiqImprimirBtn').addEventListener('click',mlEtiqImprimir);
+  mlEtiqRefreshList();
 
   // ── AUTO-LOAD ao iniciar ──────────────────────────────────────────────────
   autoLoad();

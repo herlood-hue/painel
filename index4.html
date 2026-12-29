@@ -882,6 +882,18 @@ document.addEventListener('DOMContentLoaded', () => {
       return false;
     }
   }
+  // Linhas EV salvas antes de _rawSkus virar objeto (igual aos outros canais)
+  // continuam vindo como string crua de um backup/sessão restaurada antigos.
+  // Sem isso, resolveRawItem/fetchEvFotosEMagalu não travam, mas a capa
+  // nunca grava (propriedade em string é no-op) — então promove pra objeto
+  // ao restaurar, uma vez só.
+  function normalizeEvRawSkus(rows){
+    (rows||[]).forEach(r=>{
+      if(r&&r.site==='EV'&&Array.isArray(r._rawSkus)){
+        r._rawSkus=r._rawSkus.map(s=>typeof s==='string'?{raw:s,isVar:false,q:1,qty:1,imageUrl:''}:s);
+      }
+    });
+  }
   function downloadBackup(){
     const snapshot={app:'Sebo Paraibuna — Processador',version:1,exportedAt:new Date().toISOString(),rows:allRows};
     const blob=new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'});
@@ -893,7 +905,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const data=JSON.parse(await file.text());
       if(!data||!Array.isArray(data.rows))throw new Error('Arquivo não reconhecido como backup válido.');
       if(!confirm('Restaurar '+data.rows.length+' pedidos? Os pedidos atualmente carregados serão substituídos.'))return;
-      allRows=data.rows;showDupPanel(detectDuplicates(allRows));renderAll();autoSave();
+      allRows=data.rows;normalizeEvRawSkus(allRows);showDupPanel(detectDuplicates(allRows));renderAll();autoSave();
       document.getElementById('restoreBanner').style.display='none';
       toast('✓ Backup restaurado: '+allRows.length+' pedidos');
     }catch(err){toast('⚠ Erro ao restaurar backup: '+err.message,5000);}
@@ -910,6 +922,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const ageStr = horas > 0 ? `${horas}h ${mins}min atrás` : `${mins}min atrás`;
       // Restaura sozinho: assim uma importação nova se soma à sessão salva em vez de sobrescrevê-la.
       allRows = data.rows;
+      normalizeEvRawSkus(allRows);
       showDupPanel(detectDuplicates(allRows)); renderAll();
       document.getElementById('restoreMsg').textContent = `💾 ${data.rows.length} pedidos da sessão anterior restaurados (salvos ${ageStr}). Novas importações se somam a eles.`;
       document.getElementById('restoreBanner').style.display = 'flex';
@@ -2077,6 +2090,7 @@ document.addEventListener('DOMContentLoaded', () => {
       cidade:   findIdx(hmap, ['Cidade'], -1),
       estado:   findIdx(hmap, ['Uf','Estado'], -1),
       cep:      findIdx(hmap, ['Cep'], -1),
+      formaEnvio: findIdx(hmap, ['Forma De Envio','Forma de Envio'], -1),
     };
   }
   function detectIsEVetiq(hmap) {
@@ -2126,7 +2140,11 @@ document.addEventListener('DOMContentLoaded', () => {
       var uf  = keys.estado >= 0 ? String(col[keys.estado] || '').trim() : '';
       var cep = keys.cep    >= 0 ? String(col[keys.cep]    || '').trim() : '';
       if (cid.includes('/') && !uf) { var pts = cid.split('/'); cid = pts[0].trim(); uf = pts[1] ? pts[1].trim() : ''; }
-      rows.push({ az: oid, nome: dest, rua: e1, bairro: e2, cidade: cid, estado: uf, cep: cep, azPrefix: azPrefix });
+      // Mesma detecção de strategies.estante: hoje a EV manda Sedex pela
+      // Magalu Entregas, que tem seção própria e não entra nesse card.
+      var tf = keys.formaEnvio >= 0 ? String(col[keys.formaEnvio] || '').toLowerCase() : '';
+      var magalu = tf.includes('magalu') || tf.includes('sedex');
+      rows.push({ az: oid, nome: dest, rua: e1, bairro: e2, cidade: cid, estado: uf, cep: cep, azPrefix: azPrefix, magalu: magalu });
     }
     var seen = {}, deduped = [];
     rows.forEach(function(r) { var key = r.az || r.nome; if (!seen[key]) { seen[key] = true; deduped.push(r); } });
@@ -2216,7 +2234,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function updateEtiqCounts() {
-    const azN=allRows.filter(r=>r.site==='AZ').length,evN=allRows.filter(r=>r.site==='EV').length;
+    // Magalu Entregas tem seção própria (etiqueta de verdade baixada da EV) —
+    // esse card "Estante Virtual" é só pros pedidos Correios normais.
+    const azN=allRows.filter(r=>r.site==='AZ').length,evN=allRows.filter(r=>r.site==='EV'&&!r._evMagalu).length;
     const azWb=!!(window._rawWorkbooks&&window._rawWorkbooks.AZ),evWb=!!(window._rawWorkbooks&&window._rawWorkbooks.EV);
     const azBtn=document.getElementById('etiqAzUseRowsBtn'),evBtn=document.getElementById('etiqEvUseRowsBtn');
     const azCnt=document.getElementById('etiqAzRowsCount'),evCnt=document.getElementById('etiqEvRowsCount');
@@ -2262,8 +2282,9 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const buf=await file.arrayBuffer();
       const wb=platform==='AZ'?readWorkbookAuto(buf).wb:XLSX.read(new Uint8Array(buf),{type:'array'});
-      const recs=etiqParseSheet(wb);
-      if(!recs.length) throw new Error('Nenhum destinatário encontrado.');
+      let recs=etiqParseSheet(wb);
+      if(platform==='EV')recs=recs.filter(r=>!r.magalu);
+      if(!recs.length) throw new Error('Nenhum destinatário encontrado (ou todos os pedidos da planilha são Magalu Entregas — veja a seção própria).');
       if(platform==='AZ') window._etiqAzRecords=recs; else window._etiqEvRecords=recs;
       btn.disabled=false;
       etiqStatusSide(side,'✓ '+recs.length+' destinatário(s) identificado(s). Clique em Gerar.','ok');
@@ -2291,15 +2312,19 @@ document.addEventListener('DOMContentLoaded', () => {
     if(wb){
       etiqStatusSide(side,'Gerando a partir da planilha carregada...','');
       try{
-        const recs=etiqParseSheet(wb);
-        if(!recs.length) throw new Error('Nenhum destinatário encontrado.');
+        let recs=etiqParseSheet(wb);
+        // Magalu Entregas tem seção própria (etiqueta de verdade baixada da
+        // EV) — esse card é só pros pedidos Correios normais.
+        if(platform==='EV')recs=recs.filter(r=>!r.magalu);
+        if(!recs.length) throw new Error('Nenhum destinatário encontrado (ou todos os pedidos carregados são Magalu Entregas — veja a seção própria).');
         const count=await etiqShowPdf(recs,platform);
         etiqStatusSide(side,'\u2713 '+count+' etiquetas geradas.','ok');
         toast('\u2713 '+count+' etiquetas ('+(platform==='AZ'?'Amazon':'EV')+')!');
       }catch(err){etiqStatusSide(side,'\u26a0 '+err.message,'err');console.error(err);}
     } else {
-      const{rows,skipped}=docRowsFor(platform);
-      if(!rows.length){etiqStatusSide(side,skipped?'\u26a0 Os pedidos carregados vieram da API sem endereço. Carregue a planilha do UpSeller para gerar as etiquetas.':'\u26a0 Nenhum pedido carregado na aba Pedidos.','err');return;}
+      let{rows,skipped}=docRowsFor(platform);
+      if(platform==='EV')rows=rows.filter(r=>!r._evMagalu);
+      if(!rows.length){etiqStatusSide(side,skipped?'\u26a0 Os pedidos carregados vieram da API sem endereço. Carregue a planilha do UpSeller para gerar as etiquetas.':'\u26a0 Nenhum pedido carregado na aba Pedidos (Magalu Entregas tem seção própria).','err');return;}
       etiqStatusSide(side,'Gerando '+rows.length+' etiquetas (sem planilha bruta)...','');
       try{
         const recs=rowsToLabelRecipients(rows,platform);
@@ -2587,13 +2612,22 @@ document.addEventListener('DOMContentLoaded', () => {
   // Rótulo curto pro status do robô de leitura da EV (briefing-ev-rpa-pedidos),
   // mostrado junto do código de erro já guardado em evResult.code.
   const EV_SHORT_REASON={RATE_LIMITED:'aguarde',SESSION_EXPIRED:'sessão expirou',CHALLENGE:'verificação pendente',PAGE_CHANGED:'página mudou',FAILED:'falha',NETWORK:'falha de rede'};
+  // Situação da busca de fotos/Magalu (separada do robô de pedidos: roda
+  // depois, sem travar a importação — ver fetchEvFotosEMagalu). null = sem
+  // problema conhecido nesta rodada.
+  let lastApiStatus=null, lastEvFotosProblem=null;
   function evStatusPill(c){
-    if(!c) return '<span class="api-status-pill muted" title="Estante Virtual: importação por planilha manual, ou pelo robô de leitura quando conectado em Integrações">EV planilha</span>';
+    const fotosSpan=lastEvFotosProblem?` <span class="api-status-pill err" title="${esc(lastEvFotosProblem)}">capas ✗</span>`:'';
+    if(!c) return '<span class="api-status-pill muted" title="Estante Virtual: importação por planilha manual, ou pelo robô de leitura quando conectado em Integrações">EV planilha</span>'+fotosSpan;
     const ok=!c.error;
     const label=ok?String(Number(c.count)||0):(EV_SHORT_REASON[c.code]||'erro');
-    return `<span class="api-status-pill ${ok?'ok':'err'}" title="${esc(ok?'OK':String(c.error||''))} · ${Number(c.count)||0} pedido(s)">EV ${ok?'✓':'✗'} ${esc(label)}</span>`;
+    return `<span class="api-status-pill ${ok?'ok':'err'}" title="${esc(ok?'OK':String(c.error||''))} · ${Number(c.count)||0} pedido(s)">EV ${ok?'✓':'✗'} ${esc(label)}</span>${fotosSpan}`;
   }
+  // Redesenha só o selo de status (sem refazer a consulta) depois que a busca
+  // de fotos/Magalu resolve, que acontece depois do redesenho normal.
+  function refreshEvStatusPill(){ if(lastApiStatus)renderApiStatus(lastApiStatus); }
   function renderApiStatus(status){
+    lastApiStatus=status;
     const row=document.getElementById('apiOrdersChannelStatus');
     if(row){
       const chans=(status&&Array.isArray(status.channels))?status.channels:[];
@@ -2629,9 +2663,22 @@ document.addEventListener('DOMContentLoaded', () => {
     if(!pedidos.length)return;
     try{
       const res=await fetch(API_PROXY+'/orders/ev/fotos',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({pedidos})});
-      if(!res.ok)return;
+      if(!res.ok){
+        // Não engole o erro: um 404 aqui normalmente é o backend novo ainda
+        // não publicado na VM (rota não existe) — mostra isso no selo em vez
+        // de ficar calado.
+        let msg=res.status===404?'Rota não encontrada (404) — o backend mais novo pode ainda não ter sido publicado na VM.':('Falha do servidor ('+res.status+') ao buscar fotos/Magalu da EV.');
+        try{ const bodyJson=await res.json(); if(bodyJson&&bodyJson.message)msg=bodyJson.message; }catch(_){}
+        lastEvFotosProblem=msg; refreshEvStatusPill();
+        return;
+      }
       const data=await res.json();
-      if(!data||!data.success||!data.fotos)return;
+      if(!data||!data.success||!data.fotos){
+        lastEvFotosProblem=(data&&data.message)||'Resposta inesperada ao buscar fotos/Magalu da EV.';
+        refreshEvStatusPill();
+        return;
+      }
+      lastEvFotosProblem=null;
       let changed=false;
       rows.forEach(r=>{
         const info=data.fotos[r.id];
@@ -2639,11 +2686,16 @@ document.addEventListener('DOMContentLoaded', () => {
         if(typeof info.magalu==='boolean'){r._evMagalu=info.magalu||undefined;changed=true;}
         (info.itens||[]).forEach((it,idx)=>{
           const capaUrl=it&&String(it.capaUrl||'').trim();
-          if(capaUrl&&r._rawSkus[idx]){r._rawSkus[idx].imageUrl=capaUrl;changed=true;}
+          if(capaUrl&&r._rawSkus[idx]&&typeof r._rawSkus[idx]==='object'){r._rawSkus[idx].imageUrl=capaUrl;changed=true;}
         });
       });
-      if(changed)renderAll();
+      // renderAll() sozinho não basta: sem autoSave() a capa some se a
+      // página for recarregada antes do próximo salvamento automático.
+      if(changed){renderAll();autoSave();}
+      refreshEvStatusPill();
     }catch(err){
+      lastEvFotosProblem='Falha de rede ao buscar fotos/Magalu da EV: '+String(err.message||err);
+      refreshEvStatusPill();
       console.error('Falha ao buscar capa/Magalu da Estante Virtual:',err);
     }
   }
@@ -3325,7 +3377,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const res=await fetch(API_PROXY+'/orders/ev/etiquetas-magalu',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({pedidos:[pedido]})});
     if(res.status===401||res.status===403){const e=new Error('Entre no Integrador (admin) e tente de novo.');e.login=true;throw e;}
     let data=null;try{data=await res.json();}catch(_){}
-    if(!res.ok||!data||!data.success)throw new Error((data&&data.message)||('Falha do servidor ('+res.status+')'));
+    if(!res.ok||!data||!data.success)throw new Error((data&&data.message)||(res.status===404?'Rota não encontrada (404) — o backend mais novo pode ainda não ter sido publicado na VM.':('Falha do servidor ('+res.status+')')));
     return (data.resultados||[])[0]||{pedido,ok:false,error:'Sem resposta da Estante Virtual.'};
   }
   // Recorta a etiqueta A4 da EV pra 100×150mm sem cortar conteúdo: a janela

@@ -673,6 +673,20 @@ tr:hover .del-btn,.del-btn:focus-visible{opacity:.7}
         <iframe id="etiqViewerEv" style="display:none"></iframe>
       </div>
     </div>
+    <div class="sh-etiq-bar ml-etiq-bar">
+      <div class="decl-ctrl-title">🟠 Magalu Entregas — etiqueta 100×150 (Estante Virtual)</div>
+      <div class="decl-ctrl-actions">
+        <button class="decl-gen-btn decl-gen-ev" id="magaluEtiqGerarBtn" disabled>▶ Gerar etiquetas Magalu</button>
+        <button class="decl-dl-btn" id="magaluEtiqImprimirBtn" style="background:var(--accent-solid);color:#fff">🖨 Imprimir</button>
+      </div>
+      <details class="sh-etiq-pick" id="magaluEtiqPick">
+        <summary>Pedidos Magalu Entregas carregados: <span id="magaluEtiqCount">0</span> · selecionados: <span id="magaluEtiqSelCount">0</span></summary>
+        <label style="display:inline-flex;gap:.3rem;align-items:center;margin-top:.3rem"><input type="checkbox" id="magaluEtiqAll" checked> Selecionar todos</label>
+        <div class="sh-etiq-list" id="magaluEtiqList"></div>
+      </details>
+      <span class="decl-status" id="magaluEtiqInfo">Busca a etiqueta de verdade na Estante Virtual — só funciona com o pedido aguardando envio.</span>
+      <div class="sh-etiq-results" id="magaluEtiqResults"></div>
+    </div>
   </div> <!-- /tab-etiquetas -->
 
 <!-- ════ ABA ETIQUETAS SH · ML ════ -->
@@ -981,7 +995,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const items = r._rawSkus.map(s=>resolveRawItem(s)+' (x'+(Number(s.q||s.qty)||1)+')');
       r.sku = buildSkuDisp(items, r._rawSkus);
     } else if (r.site==='EV' && r._rawSkus) {
-      const items = r._rawSkus.map(s=>getSku(s));
+      const items = r._rawSkus.map(s=>getSku(s.raw));
       r.sku = items.length>1 ? `COM ${items.length}\n${items.join('\n')}` : items[0];
     }
   }
@@ -1182,10 +1196,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const nomeComAutor=titulo&&autor?`${titulo} - (${autor})`:titulo;
         results[id].names.push(nomeComAutor);
         const cv=String(col[iInfo]||''),m=cv.match(/SKU: (\d+)/);
-        results[id].rawSkus.push(m?m[1]:'S/ SKU');
+        results[id].rawSkus.push({raw:m?m[1]:'S/ SKU',isVar:false,q:1,qty:1,imageUrl:''});
       }
       Object.keys(results).forEach(id=>{
-        const o=results[id]; const resolved=o.rawSkus.map(r=>getSku(r));
+        const o=results[id]; const resolved=o.rawSkus.map(r=>getSku(r.raw));
         const sku=resolved.length>1?`COM ${resolved.length}\n${resolved.join('\n')}`:resolved[0];
         const total=o.p+o.f;
         let destEnd=o.destEndFull,destCidade=o.destCidade,destUF=o.destUF,destCEP=o.destCEP;
@@ -2210,6 +2224,7 @@ document.addEventListener('DOMContentLoaded', () => {
     azCnt.textContent=azN>0?'('+azN+')':''; evCnt.textContent=evN>0?'('+evN+')':'';
     shEtiqRefreshList();
     mlEtiqRefreshList();
+    magaluEtiqRefreshList();
   }
 
   function etiqStatusSide(side,msg,type){
@@ -2604,6 +2619,34 @@ document.addEventListener('DOMContentLoaded', () => {
       lastSyncEl.title='Mostra a última consulta feita neste navegador. O backend não informa a situação por canal das consultas automáticas de outros computadores.';
     }
   }
+  // Capa de livro + confirmação de Magalu (briefing-ev-fotos-magalu, item 1):
+  // busca pela rota dedicada (até 30 pedidos, com cache no backend) e
+  // preenche _rawSkus[i].imageUrl por ordem do item — Separação/monitor já
+  // mostram a foto quando ela existe. Roda depois da importação, sem
+  // travá-la (a consulta na EV pode levar dezenas de segundos).
+  async function fetchEvFotosEMagalu(rows){
+    const pedidos=rows.map(r=>r&&r.id).filter(Boolean).slice(0,30);
+    if(!pedidos.length)return;
+    try{
+      const res=await fetch(API_PROXY+'/orders/ev/fotos',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({pedidos})});
+      if(!res.ok)return;
+      const data=await res.json();
+      if(!data||!data.success||!data.fotos)return;
+      let changed=false;
+      rows.forEach(r=>{
+        const info=data.fotos[r.id];
+        if(!info||!Array.isArray(r._rawSkus))return;
+        if(typeof info.magalu==='boolean'){r._evMagalu=info.magalu||undefined;changed=true;}
+        (info.itens||[]).forEach((it,idx)=>{
+          const capaUrl=it&&String(it.capaUrl||'').trim();
+          if(capaUrl&&r._rawSkus[idx]){r._rawSkus[idx].imageUrl=capaUrl;changed=true;}
+        });
+      });
+      if(changed)renderAll();
+    }catch(err){
+      console.error('Falha ao buscar capa/Magalu da Estante Virtual:',err);
+    }
+  }
   // Robô de leitura da Estante Virtual (briefing-ev-rpa-pedidos): busca a
   // planilha "Aguardando envio" pela rota do Integrador (reaproveita a sessão
   // da EV colada em Integrações) e alimenta o MESMO caminho de importação
@@ -2621,7 +2664,10 @@ document.addEventListener('DOMContentLoaded', () => {
         window._rawWorkbooks.EV=wb;
         const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1});
         const parsed=strategies.estante(rows);
-        if(parsed.length)addRows(parsed);
+        if(parsed.length){
+          addRows(parsed);
+          fetchEvFotosEMagalu(parsed); // não aguarda — capa/Magalu chegam depois, sem travar a importação
+        }
         return {marketplace:'Estante Virtual',count:parsed.length,error:undefined};
       }
       let bodyJson=null; try{bodyJson=await res.json();}catch(e){}
@@ -3236,6 +3282,114 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('mlEtiqGerarBtn').addEventListener('click',mlEtiqGerar);
   document.getElementById('mlEtiqImprimirBtn').addEventListener('click',mlEtiqImprimir);
   mlEtiqRefreshList();
+
+  // ── Magalu Entregas (briefing-ev-fotos-magalu, item 3) ──
+  // Baixa a etiqueta de verdade da Estante Virtual (PDF A4, 1 por pedido) e
+  // recorta pra 100×150mm (rolo térmico, confirmado com o usuário) sem
+  // perder conteúdo: a área útil medida (~103×141.5mm) cabe numa janela de
+  // 105×150mm da página A4 original, redesenhada esticando só a largura
+  // (105mm → 100mm) — pdf-lib faz isso sozinho ao dar width/height no
+  // drawPage. Lote (vários pedidos de uma vez na mesma chamada) ainda não
+  // foi testado com pedido real — por ora sempre um por um no backend.
+  var magaluEtiqUnchecked=new Set();
+  var magaluEtiqBlobs=[]; // um por pedido, já recortado pra 100×150mm
+  function magaluEtiqOrders(){
+    return allRows.filter(r=>r.site==='EV'&&r._evMagalu).map(r=>({id:r.id}));
+  }
+  function magaluEtiqStatus(msg,type){const el=document.getElementById('magaluEtiqInfo');if(!el)return;el.textContent=msg;el.className='decl-status'+(type?' '+type:'');}
+  function magaluEtiqSelected(){return [...document.querySelectorAll('#magaluEtiqList .ml-etiq-chk:checked')].map(c=>c.value);}
+  function magaluEtiqUpdateSel(){
+    const sel=magaluEtiqSelected(),all=document.querySelectorAll('#magaluEtiqList .ml-etiq-chk').length;
+    document.getElementById('magaluEtiqSelCount').textContent=sel.length;
+    document.getElementById('magaluEtiqAll').checked=all>0&&sel.length===all;
+    document.getElementById('magaluEtiqGerarBtn').disabled=sel.length===0||!!magaluEtiqGerar.busy;
+  }
+  function magaluEtiqRefreshList(){
+    const list=document.getElementById('magaluEtiqList');if(!list)return;
+    const orders=magaluEtiqOrders();
+    document.getElementById('magaluEtiqCount').textContent=orders.length;
+    list.innerHTML=orders.map(o=>'<label><input type="checkbox" class="ml-etiq-chk" value="'+esc(o.id)+'"'+(magaluEtiqUnchecked.has(o.id)?'':' checked')+'> '+esc(o.id)+'</label>').join('')||'<span style="opacity:.7">Nenhum pedido Magalu Entregas (Estante Virtual) carregado na aba Pedidos.</span>';
+    magaluEtiqUpdateSel();
+  }
+  document.getElementById('magaluEtiqList').addEventListener('change',e=>{
+    const c=e.target.closest('.ml-etiq-chk');if(!c)return;
+    if(c.checked)magaluEtiqUnchecked.delete(c.value);else magaluEtiqUnchecked.add(c.value);
+    magaluEtiqUpdateSel();
+  });
+  document.getElementById('magaluEtiqAll').addEventListener('change',e=>{
+    document.querySelectorAll('#magaluEtiqList .ml-etiq-chk').forEach(c=>{c.checked=e.target.checked;if(c.checked)magaluEtiqUnchecked.delete(c.value);else magaluEtiqUnchecked.add(c.value);});
+    magaluEtiqUpdateSel();
+  });
+
+  async function magaluEtiqFetchOne(pedido){
+    const res=await fetch(API_PROXY+'/orders/ev/etiquetas-magalu',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({pedidos:[pedido]})});
+    if(res.status===401||res.status===403){const e=new Error('Entre no Integrador (admin) e tente de novo.');e.login=true;throw e;}
+    let data=null;try{data=await res.json();}catch(_){}
+    if(!res.ok||!data||!data.success)throw new Error((data&&data.message)||('Falha do servidor ('+res.status+')'));
+    return (data.resultados||[])[0]||{pedido,ok:false,error:'Sem resposta da Estante Virtual.'};
+  }
+  // Recorta a etiqueta A4 da EV pra 100×150mm sem cortar conteúdo: a janela
+  // x:[0,105mm] × y-de-baixo:[147,297mm] da página original cobre com folga
+  // a área útil medida (ver briefing) e vai esticada (só a largura, 105→100mm)
+  // pra ocupar a página nova inteira.
+  async function magaluEtiqRecortar(pdfBytes){
+    const mm=v=>v*72/25.4;
+    const src=await PDFLib.PDFDocument.load(pdfBytes);
+    const [srcPage]=src.getPages();
+    const out=await PDFLib.PDFDocument.create();
+    // embedPage é chamado no documento DE DESTINO (out), não no de origem —
+    // caso contrário o XObject sai sem conteúdo (confirmado: poppler acusa
+    // "XObject subtype is missing" e a etiqueta imprime em branco).
+    const embedded=await out.embedPage(srcPage,{left:0,bottom:mm(147),right:mm(105),top:mm(297)});
+    const page=out.addPage([mm(100),mm(150)]);
+    page.drawPage(embedded,{x:0,y:0,width:mm(100),height:mm(150)});
+    return await out.save();
+  }
+  async function magaluEtiqGerar(){
+    const sel=magaluEtiqSelected();if(!sel.length||magaluEtiqGerar.busy)return;
+    magaluEtiqGerar.busy=true;
+    const btn=document.getElementById('magaluEtiqGerarBtn'),prn=document.getElementById('magaluEtiqImprimirBtn'),box=document.getElementById('magaluEtiqResults');
+    btn.disabled=true;prn.style.display='none';box.innerHTML='';magaluEtiqBlobs=[];
+    const items=[];let okN=0,errN=0;
+    try{
+      for(let i=0;i<sel.length;i++){
+        magaluEtiqStatus('Buscando etiqueta na Estante Virtual… ('+(i+1)+'/'+sel.length+')');
+        let r;
+        try{ r=await magaluEtiqFetchOne(sel[i]); }
+        catch(err){ if(err.login)throw err; r={pedido:sel[i],ok:false,error:String(err.message||err)}; }
+        if(r.ok&&r.pdfBase64){
+          try{
+            const recortado=await magaluEtiqRecortar(b64ToUint8(r.pdfBase64));
+            const blob=new Blob([recortado],{type:'application/pdf'});
+            magaluEtiqBlobs.push(blob);
+            items.push({id:r.pedido,ok:true,url:URL.createObjectURL(blob)});okN++;
+          }catch(err){
+            items.push({id:r.pedido,ok:false,msg:'Baixou mas não consegui recortar: '+String(err.message||err)});errN++;
+          }
+        }else{items.push({id:r.pedido,ok:false,msg:r.error||r.message||'Falha ao gerar etiqueta'});errN++;}
+      }
+      magaluEtiqStatus(okN+' etiqueta(s) pronta(s)'+(errN?' · '+errN+' com problema (veja abaixo)':''),okN&&!errN?'ok':(okN?'':'err'));
+      if(okN)toast('✓ '+okN+' etiqueta(s) Magalu pronta(s)');
+    }catch(err){
+      magaluEtiqStatus((okN?okN+' pronta(s) · ':'')+String(err.message||err),'err');
+      if(err.login)apiOpenLogin();
+    }finally{
+      magaluEtiqGerar.busy=false;
+      box.innerHTML=items.map(it=>it.ok
+        ?'<div class="sh-etiq-res ok"><a href="'+it.url+'" target="_blank" rel="noopener noreferrer">👁 ver</a><span>✓ '+esc(it.id)+'</span></div>'
+        :'<div class="sh-etiq-res err"><span>✗ <b>'+esc(it.id)+'</b> — '+esc(it.msg)+'</span></div>').join('');
+      prn.style.display=magaluEtiqBlobs.length?'inline-block':'none';
+      magaluEtiqUpdateSel();
+    }
+  }
+  async function magaluEtiqImprimir(){
+    if(!magaluEtiqBlobs.length)return;
+    try{ await printPdfBlob(await mlEtiqMergePdfs(magaluEtiqBlobs)); }
+    catch(err){ magaluEtiqStatus('Erro ao preparar impressão: '+(err.message||err),'err'); }
+  }
+  document.getElementById('magaluEtiqGerarBtn').addEventListener('click',magaluEtiqGerar);
+  document.getElementById('magaluEtiqImprimirBtn').addEventListener('click',magaluEtiqImprimir);
+  magaluEtiqRefreshList();
 
   // ── AUTO-LOAD ao iniciar ──────────────────────────────────────────────────
   autoLoad();

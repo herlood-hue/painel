@@ -174,6 +174,8 @@ tbody tr.hidden-row{display:none}
 .cell-dash{color:var(--text3)}
 .liq-cell{font-family:var(--mono);font-weight:700;font-size:.75rem;color:var(--yellow-text)}
 .comm-cell{font-family:var(--mono);font-size:.75rem;color:var(--text3);line-height:1.25}
+.comm-est-icon{color:var(--text3);cursor:help;margin-right:1px}
+.comm-est-icon.comm-est-min{color:var(--dup)}
 .comm-pct{display:block;font-size:.63rem;opacity:.75}
 .dup-icon{color:var(--dup);margin-right:.22rem;font-size:.72rem;cursor:help}
 .empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:.6rem;color:var(--text3)}
@@ -993,6 +995,25 @@ document.addEventListener('DOMContentLoaded', () => {
     return Object.entries(countMap).map(([name, count]) => count > 1 ? `${count} * "${name}"` : name).join('\n');
   }
 
+  // ── ESTANTE VIRTUAL: COMISSÃO/LÍQUIDO ──
+  // A planilha da EV não traz o valor líquido (conferido em 29/12/2026); o painel
+  // estima: comissão = 17% do Total, com mínimo de R$2,80. Em centavos inteiros
+  // pra não errar com ponto flutuante (ex.: 0.1+0.2 !== 0.3 em JS).
+  const EV_COMISSAO_PCT = 17;
+  const EV_COMISSAO_MIN = 2.80;
+  function evComissao(total) {
+    const totalCents = Math.round(total * 100);
+    const pctCents = Math.round(totalCents * EV_COMISSAO_PCT / 100);
+    const minCents = Math.round(EV_COMISSAO_MIN * 100);
+    const commCents = Math.max(pctCents, minCents);
+    return {
+      comm: commCents / 100,
+      liq: (totalCents - commCents) / 100,
+      commPct: totalCents > 0 ? Math.round((commCents / totalCents) * 1000) / 10 : 0,
+      min: commCents > pctCents,
+    };
+  }
+
   // ── STRATEGIES ──
   const strategies = {
     shopee: rows => {
@@ -1168,7 +1189,9 @@ document.addEventListener('DOMContentLoaded', () => {
           const mCEP=destEnd.match(/CEP[:\.\s]*(\d{5}[-\s]?\d{3})/i); if(mCEP)destCEP=mCEP[1];
           const mEstado=destEnd.match(/,\s*([A-Z][a-záàãâéêíóôõúü\s]+)\s*$/); if(mEstado)destUF=mEstado[1].trim();
         }
-        out.push({site:'EV',id,prod:o.p,frete:o.f,total,nome:o.names.join('\n'),status:'PAGO',cod:'EV',sku,_rawSkus:o.rawSkus,comm:null,commPct:null,liq:null,
+        const {comm,commPct,liq,min}=evComissao(total);
+        out.push({site:'EV',id,prod:o.p,frete:o.f,total,nome:o.names.join('\n'),status:'PAGO',cod:'EV',sku,_rawSkus:o.rawSkus,comm,commPct,liq,
+          _evCommEstimated:true,_evCommMin:min||undefined,
           destNome:o.destNome,destEnd,destEndFull:o.destEndFull,destBairro:o.destBairro,destCidade,destUF,destCEP});
       });
       return out;
@@ -1298,7 +1321,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <td style="font-family:var(--mono);font-size:.67rem;color:var(--text3);white-space:nowrap">${esc(d.cod)}</td>
         <td class="sku-cell editable" data-field="sku" contenteditable="false">${skuHtml}</td>
         <td class="num-cell liq-cell ${liqClass} editable" data-field="liq" contenteditable="false">${d.liq!=null?liqVal:'<span class="cell-dash">—</span>'}</td>
-        <td class="num-cell comm-cell">${d.comm!=null?`${fmt(d.comm)}<span class="comm-pct">${d.commPct!=null?d.commPct.toFixed(1)+'%':''}</span>`:'<span class="cell-dash">—</span>'}</td>
+        <td class="num-cell comm-cell">${d.comm!=null?`${d._evCommEstimated?`<span class="comm-est-icon${d._evCommMin?' comm-est-min':''}" title="${d._evCommMin?'Comissão mínima — conferir no e-mail':'Comissão estimada (17% do Total)'}">~</span>`:''}${fmt(d.comm)}<span class="comm-pct">${d.commPct!=null?d.commPct.toFixed(1)+'%':''}</span>`:'<span class="cell-dash">—</span>'}</td>
         <td style="padding:0 .2rem;text-align:center"><button class="del-btn" title="Remover linha" aria-label="Remover linha">✕</button></td>`;
       const idCell=tr.querySelector('.id-cell[data-copyid]');
       if(idCell) { idCell.addEventListener('click',()=>{ const val=idCell.dataset.copyid; navigator.clipboard.writeText(val).then(()=>{ idCell.classList.add('copied'); const orig=idCell.textContent; idCell.textContent='✓ Copiado!'; setTimeout(()=>{ idCell.textContent=orig; idCell.classList.remove('copied'); },1800); }); }); }

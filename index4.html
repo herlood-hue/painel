@@ -158,6 +158,7 @@ tbody tr.dup-row{background:rgba(248,113,113,.05)}tbody tr.dup-row:hover{backgro
 tbody tr.hidden-row{display:none}
 .site-badge{font-size:.6rem;font-weight:700;font-family:var(--mono);padding:2px 5px;border-radius:4px;display:inline-block}
 .site-sh{background:rgba(249,115,22,.15);color:var(--sh-text)}.site-ml{background:rgba(250,204,21,.12);color:var(--ml-text)}.site-az{background:rgba(96,165,250,.12);color:var(--az-text)}.site-ev{background:rgba(74,222,128,.12);color:var(--ev-text)}.site-ns{background:rgba(139,92,246,.14);color:var(--ns-text)}
+.magalu-badge{font-size:.55rem;font-weight:700;font-family:var(--mono);padding:1px 4px;border-radius:4px;display:inline-block;margin-left:3px;background:rgba(249,115,22,.18);color:#c2410c}
 .num-cell{font-family:var(--mono);font-size:.75rem;text-align:right;white-space:nowrap}
 .num-pos{color:var(--green-text)}.num-neg{color:var(--red-text)}
 .id-cell{font-family:var(--mono);font-size:.75rem;color:var(--text2);max-width:165px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;transition:background .15s,color .15s;border-radius:4px}
@@ -1168,7 +1169,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!results[id]) {
           const tf=String(col[iTipoFrete]||'').toLowerCase(); let vf=parseMoney(col[iValFrete]);
           if(tf.includes('sedex'))vf=0; else vf-=4.29;
-          results[id]={p:0,f:vf,rawSkus:[],names:[],
+          // briefing-ev-fotos-magalu: hoje a EV manda Sedex pela Magalu Entregas,
+          // então "sedex" ou "magalu" na forma de envio conta como Magalu.
+          const magalu=tf.includes('magalu')||tf.includes('sedex');
+          results[id]={p:0,f:vf,magalu,rawSkus:[],names:[],
             destNome:parseStr(col[iDestNome]||''),destEndFull:parseStr(col[iEndFull]||''),
             destBairro:parseStr(col[iBairro]||''),
             destCidade:parseStr(col[iCidade]||''),destUF:parseStr(col[iUF]||''),destCEP:parseStr(col[iCEP]||'')};
@@ -1191,7 +1195,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         const {comm,commPct,liq,min}=evComissao(total);
         out.push({site:'EV',id,prod:o.p,frete:o.f,total,nome:o.names.join('\n'),status:'PAGO',cod:'EV',sku,_rawSkus:o.rawSkus,comm,commPct,liq,
-          _evCommEstimated:true,_evCommMin:min||undefined,
+          _evCommEstimated:true,_evCommMin:min||undefined,_evMagalu:o.magalu||undefined,
           destNome:o.destNome,destEnd,destEndFull:o.destEndFull,destBairro:o.destBairro,destCidade,destUF,destCEP});
       });
       return out;
@@ -1311,7 +1315,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const idEsc=esc(d.id), orderSuffix=d.orderNumber!=null&&d.site==='NS' ? ' - #'+esc(d.orderNumber) : '';
       tr.innerHTML=`
         <td style="padding:0 .3rem;text-align:center"><span class="drag-handle" title="Arrastar para reordenar">⠿</span></td>
-        <td><span class="site-badge ${siteCls}">${dupIcon}${esc(d.site)}</span></td>
+        <td><span class="site-badge ${siteCls}">${dupIcon}${esc(d.site)}</span>${d._evMagalu?'<span class="magalu-badge" title="Envio Magalu Entregas">Magalu</span>':''}</td>
         <td class="id-cell" title="${idEsc}${orderSuffix}" data-copyid="${idEsc}">${idEsc}${orderSuffix}</td>
         <td class="num-cell editable" data-field="prod" contenteditable="false">${fmt(d.prod)}</td>
         <td class="num-cell editable" data-field="frete" contenteditable="false">${fmt(d.frete)}</td>
@@ -1379,7 +1383,28 @@ document.addEventListener('DOMContentLoaded', () => {
     updateStats(); applyFilter(); updateDeclCounts(); updateEtiqCounts();
   }
 
-  function addRows(newRows) { allRows=allRows.concat(newRows); showDupPanel(detectDuplicates(allRows)); renderAll(); autoSave(); toast(`✓ ${newRows.length} pedidos adicionados`); }
+  // Ordem padrão depois de qualquer importação (briefing-painel-ordem-por-site):
+  // agrupa por marketplace (SH→ML→AZ→EV→NS), com ML-1 antes de ML-2 e, dentro
+  // do bloco EV, pedidos Magalu Entregas (_evMagalu) antes dos normais. Dentro
+  // de cada grupo preserva a ordem em que as linhas já estavam (sort estável).
+  const SITE_ORDER=['SH','ML','AZ','EV','NS'];
+  function siteOrderSort(rows){
+    return rows.map((r,i)=>({r,i})).sort((a,b)=>{
+      const sa=SITE_ORDER.indexOf(a.r.site),sb=SITE_ORDER.indexOf(b.r.site);
+      const ra=sa===-1?SITE_ORDER.length:sa,rb=sb===-1?SITE_ORDER.length:sb;
+      if(ra!==rb)return ra-rb;
+      if(a.r.site==='ML'){
+        const ca=String(a.r.cod||''),cb=String(b.r.cod||'');
+        if(ca!==cb)return ca.localeCompare(cb);
+      }
+      if(a.r.site==='EV'){
+        const ma=a.r._evMagalu?0:1,mb=b.r._evMagalu?0:1;
+        if(ma!==mb)return ma-mb;
+      }
+      return a.i-b.i;
+    }).map(x=>x.r);
+  }
+  function addRows(newRows) { allRows=siteOrderSort(allRows.concat(newRows)); showDupPanel(detectDuplicates(allRows)); renderAll(); autoSave(); toast(`✓ ${newRows.length} pedidos adicionados`); }
 
   // ── IDENTIFICAÇÃO AUTOMÁTICA DE MARKETPLACE ──
   function identificarMarketplace(rows) {
@@ -2759,7 +2784,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     // Importação automática: somente pedidos novos completos e registros existentes
     // com imagens/dados financeiros faltantes chegam selecionados pela validação acima.
-    if(prepared.length)allRows=allRows.concat(prepared);
+    if(prepared.length)allRows=siteOrderSort(allRows.concat(prepared));
     if(prepared.length||enriched){showDupPanel(detectDuplicates(allRows));renderAll();autoSave();toast('✓ '+prepared.length+' novo(s) importado(s) · '+enriched+' atualizado(s)');}
     modal.querySelector('#apiOrdersFeedback').textContent='Concluído: '+prepared.length+' pedido(s) novo(s) adicionado(s), '+enriched+' pedido(s) existente(s) atualizado(s) com imagens e/ou dados financeiros. '+duplicates.length+' ignorado(s).';
     modal.querySelectorAll('.api-order-check:checked').forEach(c=>c.checked=false);

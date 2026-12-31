@@ -2073,15 +2073,36 @@ document.addEventListener('DOMContentLoaded', () => {
   // e o endereço continua vindo da planilha do UpSeller.
   function docHasAddress(r){return !!String(r.destNome||r.destEnd||r.destEndFull||'').trim();}
   function docRowsFor(platform){const all=allRows.filter(r=>r.site===platform);const rows=all.filter(r=>!r._apiImported||docHasAddress(r));return{rows,skipped:all.length-rows.length};}
-  function docSkippedNote(skipped){return skipped?' '+skipped+' pedido(s) importado(s) pela API sem endereço ficaram de fora (use a planilha do UpSeller).':'';}
-  function rowsToOrders(rows){
-    return rows.map(row=>{ const livros=row.nome.split('\n').filter(n=>n.trim()); const vUnit=livros.length>1&&row.prod>0?(row.prod/livros.length):row.prod; return{id:String(row.id),dest:row.destNome||'(ver etiqueta)',end:row.destEnd||row.destEndFull||'',city:row.destCidade||'',state:row.destUF||'',cep:row.destCEP||'',items:livros.map(nome=>({nome,qty:String(row.qty||1),valor:fmt(vUnit||0)}))};});
-  }
   function dataToOrders(data,keys){
     const orders={},orderIds=[];
     for(const row of data){ const oid=String(row[keys.orderId]||'').trim(); if(!oid)continue; if(!orders[oid]){orderIds.push(oid);orders[oid]={id:oid,dest:String(row[keys.recipientName]||''),end:String(row[keys.street]||''),city:String(row[keys.city]||''),state:String(row[keys.state]||''),cep:String(row[keys.cep]||''),items:[]};} orders[oid].items.push({nome:String(row[keys.productName]||''),qty:String(row[keys.productQty]||'1'),valor:String(row[keys.productValue]||'')});}
     if(!orderIds.length)throw new Error('Nenhum pedido válido encontrado na planilha.');
     return orderIds.map(id=>orders[id]);
+  }
+
+  // Mesma regra de platformLabelRecords: a tabela manda na ordem e em quais
+  // pedidos entram; a planilha bruta só completa endereço/itens que faltem na
+  // linha, buscando pelo id do pedido. Vale pra EV e Amazon (.txt/UpSeller).
+  function platformDeclOrders(platform){
+    const wb=window._rawWorkbooks&&window._rawWorkbooks[platform];
+    const wbById={};
+    if(wb){ const{data,keys}=processWorkbookDecl(wb); dataToOrders(data,keys).forEach(o=>{wbById[String(o.id)]=o;}); }
+    const rows=allRows.filter(r=>r.site===platform);
+    const orders=[],semEndereco=[];
+    rows.forEach(row=>{
+      const fromWb=wbById[String(row.id)];
+      const livros=String(row.nome||'').split('\n').filter(n=>n.trim());
+      const vUnit=livros.length>1&&row.prod>0?(row.prod/livros.length):row.prod;
+      const dest=row.destNome||(fromWb&&fromWb.dest)||'';
+      const end=row.destEnd||row.destEndFull||(fromWb&&fromWb.end)||'';
+      const city=row.destCidade||(fromWb&&fromWb.city)||'';
+      const state=row.destUF||(fromWb&&fromWb.state)||'';
+      const cep=row.destCEP||(fromWb&&fromWb.cep)||'';
+      const items=livros.length?livros.map(nome=>({nome,qty:String(row.qty||1),valor:fmt(vUnit||0)})):(fromWb?fromWb.items:[]);
+      if(!dest&&!end){semEndereco.push(row.id);return;}
+      orders.push({id:String(row.id),dest,end,city,state,cep,items});
+    });
+    return{orders,semEndereco};
   }
 
   async function showPdf(orders,plataforma){
@@ -2102,9 +2123,21 @@ document.addEventListener('DOMContentLoaded', () => {
     catch(err){declStatusSide(side,'\u26a0 '+err.message,'err');console.error(err);}
   }
   async function handleDeclFromRows(plataforma){
-    const side=plataforma==='AZ'?'Az':'Ev';const wb=window._rawWorkbooks[plataforma];
-    if(wb){declStatusSide(side,'Gerando a partir da planilha carregada...','');try{const{data,keys}=processWorkbookDecl(wb);const orders=dataToOrders(data,keys);const count=await showPdf(orders,plataforma);declStatusSide(side,'\u2713 '+count+' declaracoes geradas.','ok');toast('\u2713 '+count+' declaracoes ('+(plataforma==='AZ'?'Amazon':'EV')+')!');}catch(err){declStatusSide(side,'\u26a0 '+err.message,'err');console.error(err);}}
-    else{const{rows,skipped}=docRowsFor(plataforma);if(!rows.length){declStatusSide(side,skipped?'\u26a0 Os pedidos carregados vieram da API sem endereço. Carregue a planilha do UpSeller para gerar as declarações.':'\u26a0 Nenhum pedido carregado na aba Pedidos.','err');return;}declStatusSide(side,'Gerando '+rows.length+' declaracoes (sem planilha bruta)...','');try{const orders=rowsToOrders(rows);const count=await showPdf(orders,plataforma);declStatusSide(side,'\u2713 '+count+' declaracoes geradas.'+docSkippedNote(skipped),'ok');toast('\u2713 '+count+' declaracoes ('+(plataforma==='AZ'?'Amazon':'EV')+')!');}catch(err){declStatusSide(side,'\u26a0 '+err.message,'err');console.error(err);}}
+    const side=plataforma==='AZ'?'Az':'Ev';
+    let orders,semEndereco;
+    try{({orders,semEndereco}=platformDeclOrders(plataforma));}
+    catch(err){declStatusSide(side,'\u26a0 '+err.message,'err');console.error(err);return;}
+    if(!orders.length){
+      declStatusSide(side,semEndereco.length?'\u26a0 '+semEndereco.length+' pedido(s) sem endereço (nem na linha, nem na planilha): '+semEndereco.join(', '):'\u26a0 Nenhum pedido carregado na aba Pedidos.','err');
+      return;
+    }
+    declStatusSide(side,'Gerando '+orders.length+' declaracoes...','');
+    try{
+      const count=await showPdf(orders,plataforma);
+      const nota=semEndereco.length?' '+semEndereco.length+' pedido(s) sem endereço ficaram de fora: '+semEndereco.join(', ')+'.':'';
+      declStatusSide(side,'\u2713 '+count+' declaracoes geradas.'+nota,'ok');
+      toast('\u2713 '+count+' declaracoes ('+(plataforma==='AZ'?'Amazon':'EV')+')!');
+    }catch(err){declStatusSide(side,'\u26a0 '+err.message,'err');console.error(err);}
   }
 
   document.getElementById('declAzInput').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;window._declAzFile=f;setUploadLabel('declAzLabel',f.name);document.getElementById('declGerarAzBtn').disabled=false;e.target.value='';});
@@ -2226,14 +2259,33 @@ document.addEventListener('DOMContentLoaded', () => {
     return deduped;
   }
 
-  function rowsToLabelRecipients(rows, platform) {
-    return rows.map(function(r) {
-      var end = r.destEnd || r.destEndFull || '';
-      // O bairro é mapeado na extração (AZ: coluna BG / EV: coluna U) e persiste
-      // em allRows — inclusive após "Restaurar Pedidos" (autosave em localStorage).
-      var bairro = r.destBairro || '';
-      return { az: r.id, azPrefix: platform, nome: r.destNome || '', rua: end, bairro: bairro, cidade: r.destCidade || '', estado: r.destUF || '', cep: r.destCEP || '' };
+  // A tabela (allRows, na ordem da tela) é SEMPRE a fonte da verdade de quais
+  // pedidos entram e em que ordem. A planilha bruta (_rawWorkbooks, do robô ou
+  // de upload manual) só serve pra completar endereço que falte na linha —
+  // nunca decide a lista nem a ordem (briefing: ordem de etiquetas/declarações
+  // batendo com a tabela). Pedido sem endereço em nenhuma das duas fontes fica
+  // de fora, listado em semEndereco pro aviso.
+  function platformLabelRecords(platform) {
+    var wb = window._rawWorkbooks && window._rawWorkbooks[platform];
+    var wbByAz = {};
+    if (wb) {
+      etiqParseSheet(wb).forEach(function(r) { if (r.az) wbByAz[String(r.az)] = r; });
+    }
+    var rows = allRows.filter(function(r) { return r.site === platform; });
+    if (platform === 'EV') rows = rows.filter(function(r) { return !r._evMagalu; });
+    var recs = [], semEndereco = [];
+    rows.forEach(function(r) {
+      var fromWb = wbByAz[String(r.id)];
+      var nome = r.destNome || (fromWb && fromWb.nome) || '';
+      var rua = r.destEnd || r.destEndFull || (fromWb && fromWb.rua) || '';
+      var bairro = r.destBairro || (fromWb && fromWb.bairro) || '';
+      var cidade = r.destCidade || (fromWb && fromWb.cidade) || '';
+      var estado = r.destUF || (fromWb && fromWb.estado) || '';
+      var cep = r.destCEP || (fromWb && fromWb.cep) || '';
+      if (!nome && !rua) { semEndereco.push(r.id); return; }
+      recs.push({ az: r.id, azPrefix: platform, nome: nome, rua: rua, bairro: bairro, cidade: cidade, estado: estado, cep: cep });
     });
+    return { recs: recs, semEndereco: semEndereco };
   }
 
   async function buildEtiqPDF(recs) {
@@ -2352,12 +2404,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // AZ/EV não têm seleção por pedido (sempre todos os carregados/da planilha
   // vão juntos) — só mostra os chips de quem entra na próxima geração.
   function etiqAzEvOrderIds(platform){
-    try{
-      const wb=window._rawWorkbooks&&window._rawWorkbooks[platform];
-      if(wb){ let recs=etiqParseSheet(wb); if(platform==='EV')recs=recs.filter(r=>!r.magalu); return recs.map(r=>r.az).filter(Boolean); }
-      let {rows}=docRowsFor(platform); if(platform==='EV')rows=rows.filter(r=>!r._evMagalu);
-      return rows.map(r=>r.id).filter(Boolean);
-    }catch(_){ return []; }
+    try{ return platformLabelRecords(platform).recs.map(r=>r.az).filter(Boolean); }
+    catch(_){ return []; }
   }
   function etiqRenderAzEvChips(platform){
     const box=document.getElementById(platform==='AZ'?'etiqAzChips':'etiqEvChips'); if(!box)return;
@@ -2444,31 +2492,21 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function etiqHandleFromRows(platform) {
-    const side=platform==='AZ'?'Az':'Ev'; const wb=window._rawWorkbooks[platform];
-    if(wb){
-      etiqStatusSide(side,'Gerando a partir da planilha carregada...','');
-      try{
-        let recs=etiqParseSheet(wb);
-        // Magalu Entregas tem seção própria (etiqueta de verdade baixada da
-        // EV) — esse card é só pros pedidos Correios normais.
-        if(platform==='EV')recs=recs.filter(r=>!r.magalu);
-        if(!recs.length) throw new Error('Nenhum destinatário encontrado (ou todos os pedidos carregados são Magalu Entregas — veja a seção própria).');
-        const count=await etiqShowPdf(recs,platform);
-        etiqStatusSide(side,'\u2713 '+count+' etiquetas geradas.','ok');
-        toast('\u2713 '+count+' etiquetas ('+(platform==='AZ'?'Amazon':'EV')+')!');
-      }catch(err){etiqStatusSide(side,'\u26a0 '+err.message,'err');console.error(err);}
-    } else {
-      let{rows,skipped}=docRowsFor(platform);
-      if(platform==='EV')rows=rows.filter(r=>!r._evMagalu);
-      if(!rows.length){etiqStatusSide(side,skipped?'\u26a0 Os pedidos carregados vieram da API sem endereço. Carregue a planilha do UpSeller para gerar as etiquetas.':'\u26a0 Nenhum pedido carregado na aba Pedidos (Magalu Entregas tem seção própria).','err');return;}
-      etiqStatusSide(side,'Gerando '+rows.length+' etiquetas (sem planilha bruta)...','');
-      try{
-        const recs=rowsToLabelRecipients(rows,platform);
-        const count=await etiqShowPdf(recs,platform);
-        etiqStatusSide(side,'\u2713 '+count+' etiquetas geradas.'+docSkippedNote(skipped),'ok');
-        toast('\u2713 '+count+' etiquetas ('+(platform==='AZ'?'Amazon':'EV')+')!');
-      }catch(err){etiqStatusSide(side,'\u26a0 '+err.message,'err');console.error(err);}
+    const side=platform==='AZ'?'Az':'Ev';
+    let recs,semEndereco;
+    try{({recs,semEndereco}=platformLabelRecords(platform));}
+    catch(err){etiqStatusSide(side,'\u26a0 '+err.message,'err');console.error(err);return;}
+    if(!recs.length){
+      etiqStatusSide(side,semEndereco.length?'\u26a0 '+semEndereco.length+' pedido(s) sem endereço (nem na linha, nem na planilha): '+semEndereco.join(', '):'\u26a0 Nenhum pedido carregado na aba Pedidos (Magalu Entregas tem seção própria).','err');
+      return;
     }
+    etiqStatusSide(side,'Gerando '+recs.length+' etiquetas...','');
+    try{
+      const count=await etiqShowPdf(recs,platform);
+      const nota=semEndereco.length?' '+semEndereco.length+' pedido(s) sem endereço ficaram de fora: '+semEndereco.join(', ')+'.':'';
+      etiqStatusSide(side,'\u2713 '+count+' etiquetas geradas.'+nota,'ok');
+      toast('\u2713 '+count+' etiquetas ('+(platform==='AZ'?'Amazon':'EV')+')!');
+    }catch(err){etiqStatusSide(side,'\u26a0 '+err.message,'err');console.error(err);}
   }
 
   window._etiqAzRecords=null; window._etiqEvRecords=null;

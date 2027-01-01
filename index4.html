@@ -177,6 +177,7 @@ tbody tr.hidden-row{display:none}
 .comm-cell{font-family:var(--mono);font-size:.75rem;color:var(--text3);line-height:1.25}
 .comm-est-icon{color:var(--text3);cursor:help;margin-right:1px}
 .comm-est-icon.comm-est-min{color:var(--dup)}
+.nf-esperada{display:block;font-size:.63rem;color:var(--text2);cursor:help}
 .comm-pct{display:block;font-size:.63rem;opacity:.75}
 .dup-icon{color:var(--dup);margin-right:.22rem;font-size:.72rem;cursor:help}
 .empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:.6rem;color:var(--text3)}
@@ -1424,7 +1425,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <td class="num-cell editable" data-field="total" contenteditable="false">${fmt(d.total)}</td>
         <td class="nome-cell editable" data-field="nome" contenteditable="false">${nomeHtml}</td>
         <td class="editable" style="font-size:.67rem;color:var(--text3);white-space:nowrap" data-field="status" contenteditable="false">${esc(d.status)}</td>
-        <td style="font-family:var(--mono);font-size:.67rem;color:var(--text3);white-space:nowrap">${esc(d.cod)}</td>
+        <td style="font-family:var(--mono);font-size:.67rem;color:var(--text3);white-space:nowrap">${esc(d.cod)}${d._nfEsperada!=null?`<span class="nf-esperada" title="Valor que a Shopee espera na nota fiscal deste pedido">NF ${fmt(d._nfEsperada)}</span>`:''}</td>
         <td class="sku-cell editable" data-field="sku" contenteditable="false">${skuHtml}</td>
         <td class="num-cell liq-cell ${liqClass} editable" data-field="liq" contenteditable="false">${d.liq!=null?liqVal:'<span class="cell-dash">—</span>'}</td>
         <td class="num-cell comm-cell">${d.comm!=null?`${d._evCommEstimated?`<span class="comm-est-icon${d._evCommMin?' comm-est-min':''}" title="${d._evCommMin?'Comissão mínima — conferir no e-mail':'Comissão estimada (17% do Total)'}">~</span>`:''}${fmt(d.comm)}<span class="comm-pct">${d.commPct!=null?d.commPct.toFixed(1)+'%':''}</span>`:'<span class="cell-dash">—</span>'}</td>
@@ -2913,6 +2914,9 @@ document.addEventListener('DOMContentLoaded', () => {
     modal.querySelector('#apiOrdersSelectAll').checked=checks.length>0&&checks.every(c=>c.checked);
     modal.querySelector('#apiOrdersSelectAll').disabled=checks.length===0;
   }
+  // Valor que a Shopee espera na nota (a conferência dela começa em 06/01/2027).
+  // Só aparece na tela: fica fora de Copiar Tudo, do XLS e da Separação.
+  function nfMudou(site,o,row){ return site==='SH'&&Number(o.invoiceExpected)>0&&row._nfEsperada!==Number(o.invoiceExpected); }
   function apiImportSelected(){
     const modal=document.getElementById('apiOrdersModal');if(!modal)return;
     const indexes=[...modal.querySelectorAll('.api-order-check:checked')].map(c=>Number(c.dataset.index));
@@ -2998,7 +3002,7 @@ document.addEventListener('DOMContentLoaded', () => {
       // cod mostra ML-1/ML-2 quando a conta tiver um código definido (site continua
       // 'ML' sempre — filtros, contagens, cores, etiquetas e Separação não mudam).
       const cod=site==='ML'&&o.accountCode?String(o.accountCode):site;
-      prepared.push({site:site,id:site==='ML'?'#'+externalId:externalId,orderNumber:site==='NS'?(o.orderNumber??null):null,prod:apiProductSubtotal,frete:apiBuyerShipping,total:apiTotal,nome:names.join('\n'),status:'PAGO',cod:cod,sku:skuDisplay,comm:azEstimate?apiTotal*0.15:apiCommission,commPct:azEstimate?15:apiCommissionPct,liq:azEstimate?apiTotal*0.85:apiNet,_azCommEstimated:azEstimate||undefined,_apiImported:true,_apiItems:items,_rawSkus:rawSkus});
+      prepared.push({site:site,id:site==='ML'?'#'+externalId:externalId,orderNumber:site==='NS'?(o.orderNumber??null):null,prod:apiProductSubtotal,frete:apiBuyerShipping,total:apiTotal,nome:names.join('\n'),status:'PAGO',cod:cod,sku:skuDisplay,comm:azEstimate?apiTotal*0.15:apiCommission,commPct:azEstimate?15:apiCommissionPct,liq:azEstimate?apiTotal*0.85:apiNet,_azCommEstimated:azEstimate||undefined,_nfEsperada:nfMudou(site,o,{})?Number(o.invoiceExpected):undefined,_apiImported:true,_apiItems:items,_rawSkus:rawSkus});
       existing.add(idKey);
       // Marca como "visto nesta aba" pra não voltar sozinho como "novo" depois
       // de um Limpar tudo/novo ciclo (só volta se a aba/janela for reaberta).
@@ -3065,6 +3069,13 @@ document.addEventListener('DOMContentLoaded', () => {
       const meta=modal.querySelector('#apiOrdersMeta');if(meta)meta.textContent='Central do dia '+(data.orderDate||'')+' · '+apiPreviewOrders.length+' pedido(s) acompanhados';
       const lastSync=modal.querySelector('#apiDailyLastSync');if(lastSync)lastSync.textContent=latest?'Última consulta concluída: '+new Date(latest).toLocaleString('pt-BR')+' · '+(data.lastSync?.source==='scheduled'?'automática':'manual'):'Consulta concluída agora.';
       const existing=new Map(allRows.map(r=>[String(r.site)+'|'+String(r.id).replace(/^#/,'').toLowerCase(),r]));
+      // Direto na linha, sem passar pelo "completar dados", que regravaria valores editados à mão.
+      let nfNovas=0;
+      apiPreviewOrders.forEach(o=>{
+        const site=String(o.marketplaceCode||'').toUpperCase(),row=existing.get(site+'|'+String(o.externalId??'').replace(/^#/,'').toLowerCase());
+        if(row&&nfMudou(site,o,row)){row._nfEsperada=Number(o.invoiceExpected);nfNovas++;}
+      });
+      if(nfNovas){renderAll();autoSave();}
       const seenReimport=loadSeenReimport();
       const stats={eligible:0,enrichable:0,duplicate:0,incomplete:0,inactive:0,unsupported:0,skippedSeen:0,byChannel:{}};
       body.innerHTML=apiPreviewOrders.map((o,i)=>{

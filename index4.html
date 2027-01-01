@@ -1609,6 +1609,21 @@ document.addEventListener('DOMContentLoaded', () => {
     if(!fresh.length&&!enriched) toast('Relatório da Amazon: todos os '+already+' pedido(s) já estavam carregados');
     return {added:fresh.length,enriched,already};
   }
+  // EV: entra só o pedido que ainda não está na tela. A planilha traz sempre todos os
+  // "Aguardando envio", então cada busca repetiria os anteriores. O que já está na
+  // tela fica como está, com o que foi editado à mão e na ordem em que foi deixado.
+  function addEvRows(rows){
+    const key=id=>String(id).replace(/^#/,'').toLowerCase();
+    const onScreen=new Map(allRows.filter(r=>r.site==='EV').map(r=>[key(r.id),r]));
+    const fresh=[],already=[];
+    rows.forEach(r=>{ const ex=onScreen.get(key(r.id)); if(ex)already.push(ex); else fresh.push(r); });
+    if(fresh.length) addRows(fresh);
+    if(already.length) toast(evCountMsg(fresh.length,already.length),4000);
+    return {fresh,already};
+  }
+  function evCountMsg(added,already){
+    return 'EV: '+(added?added+(added===1?' pedido novo':' pedidos novos'):'nenhum pedido novo')+(already?' · '+already+' já na tela':'');
+  }
   // Lê um arquivo como planilha; se for o relatório nativo da Amazon, devolve a planilha equivalente.
   function readWorkbookAuto(buf){
     const native=amazonNativeParse(buf);
@@ -1640,7 +1655,7 @@ document.addEventListener('DOMContentLoaded', () => {
           const labels={shopee:'Shopee',mercadolivre:'Mercado Livre',amazon:'Amazon',estante:'Estante Virtual'};
           const codes={shopee:'SH',mercadolivre:'ML',amazon:'AZ',estante:'EV'};
           if(!parsed.length){appendAutoLog(log,file.name,codes[plat],`${labels[plat]} — 0 pedidos`);toast(`⚠ Nenhum pedido em ${file.name}`,3000);}
-          else{appendAutoLog(log,file.name,codes[plat],`${labels[plat]} — ${parsed.length} pedido${parsed.length>1?'s':''}`);addRows(parsed);}
+          else{appendAutoLog(log,file.name,codes[plat],`${labels[plat]} — ${parsed.length} pedido${parsed.length>1?'s':''}`);if(plat==='estante')addEvRows(parsed);else addRows(parsed);}
         } catch(err){appendAutoLog(log,file.name,null,`Erro: ${err.message}`);toast(`⚠ Erro em ${file.name}: ${err.message}`,4000);console.error(err);}
       };
       reader.readAsArrayBuffer(file);
@@ -1678,7 +1693,7 @@ document.addEventListener('DOMContentLoaded', () => {
           if(platform==='estante') window._rawWorkbooks.EV=wb;
           const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1});
           const parsed=strategies[platform](rows);
-          if(!parsed.length)toast(`⚠ Nenhum pedido em ${file.name}`,3000); else addRows(parsed);
+          if(!parsed.length)toast(`⚠ Nenhum pedido em ${file.name}`,3000); else if(platform==='estante') addEvRows(parsed); else addRows(parsed);
         }catch(err){toast(`⚠ Erro: ${err.message}`,4000);console.error(err);}
       };
       reader.readAsArrayBuffer(file);
@@ -2836,7 +2851,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Robô de leitura da Estante Virtual (briefing-ev-rpa-pedidos): busca a
   // planilha "Aguardando envio" pela rota do Integrador (reaproveita a sessão
   // da EV colada em Integrações) e alimenta o MESMO caminho de importação
-  // manual da planilha (strategies.estante + addRows), pra regra de frete,
+  // manual da planilha (strategies.estante + addEvRows), pra regra de frete,
   // detecção de duplicata etc. funcionarem igual. Nunca passa pelo modal de
   // seleção das outras APIs — a EV sempre vem como planilha, não como lista
   // de itens genérica.
@@ -2850,11 +2865,11 @@ document.addEventListener('DOMContentLoaded', () => {
         window._rawWorkbooks.EV=wb;
         const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1});
         const parsed=strategies.estante(rows);
-        if(parsed.length){
-          addRows(parsed);
-          fetchEvFotosEMagalu(parsed); // não aguarda — capa/Magalu chegam depois, sem travar a importação
-        }
-        return {marketplace:'Estante Virtual',count:parsed.length,error:undefined};
+        const {fresh,already}=addEvRows(parsed);
+        // Pedido que já estava na tela só volta à busca de capa se ainda estiver sem ela.
+        const semCapa=already.filter(r=>!Array.isArray(r._rawSkus)||r._rawSkus.some(k=>!k||!k.imageUrl));
+        if(fresh.length||semCapa.length)fetchEvFotosEMagalu(fresh.concat(semCapa)); // não aguarda — capa/Magalu chegam depois, sem travar a importação
+        return {marketplace:'Estante Virtual',count:parsed.length,added:fresh.length,already:already.length,error:undefined};
       }
       let bodyJson=null; try{bodyJson=await res.json();}catch(e){}
       const code=bodyJson&&bodyJson.code;
@@ -3127,7 +3142,7 @@ document.addEventListener('DOMContentLoaded', () => {
       // Anexado por último — os ramos acima (apiImportSelected/else) sobrescrevem
       // feedback.textContent inteiro, então o resumo da EV só pode vir depois.
       if(evResult){
-        const evMsg=evResult.error?('EV: '+evResult.error):('EV: '+evResult.count+' pedido(s) do robô.');
+        const evMsg=evResult.error?('EV: '+evResult.error):evCountMsg(evResult.added,evResult.already);
         feedback.textContent+=' · '+evMsg;
         if(evResult.count>0||evResult.error)toast(evMsg,evResult.error?5000:3000);
       }

@@ -376,6 +376,9 @@ tr:hover .del-btn,.del-btn:focus-visible{opacity:.7}
 .sh-nf-refresh-btn{padding:.2rem .5rem;font-size:.68rem;font-weight:600;font-family:var(--font);background:var(--bg3);border:1px solid var(--border2);color:var(--text2);border-radius:5px;cursor:pointer;white-space:nowrap}
 .sh-nf-refresh-btn:hover:not(:disabled){background:var(--border2)}
 .sh-nf-refresh-btn:disabled{opacity:.5;cursor:not-allowed}
+.sh-organize-btn{padding:.2rem .55rem;font-size:.68rem;font-weight:600;font-family:var(--font);background:var(--accent-solid);border:1px solid var(--accent-solid2);color:#fff;border-radius:5px;cursor:pointer;white-space:nowrap}
+.sh-organize-btn:hover:not(:disabled){background:var(--accent-solid2)}
+.sh-organize-btn:disabled{opacity:.45;cursor:not-allowed}
 .sh-etiq-pendente{opacity:.6}
 .sh-etiq-pend-tag{font-size:.63rem;color:var(--red-text);font-family:var(--font)}
 .sh-etiq-pick{font-size:.72rem;color:var(--text2)}
@@ -691,7 +694,16 @@ tr:hover .del-btn,.del-btn:focus-visible{opacity:.7}
           <a class="sh-etiq-link" href="#" id="shNfEmitirLink">Emitir NF na Shopee ↗</a>
           <button class="sh-nf-refresh-btn" id="shNfAtualizarBtn" title="Conferir de novo depois de emitir a NF">↻ Atualizar</button>
         </div>
-        <span class="decl-status etiq-card-status" id="shEtiqInfo">A Shopee só gera a etiqueta depois que o envio é organizado na Central do Vendedor.</span>
+        <div class="sh-nf-row" id="shOrganizarRow">
+          <span class="sh-nf-count">Prontos para organizar envio: <b id="shReadyCount">–</b></span>
+          <button class="sh-organize-btn" id="shOrganizarBtn" disabled>📦 Organizar envio</button>
+          <button class="sh-organize-btn" id="shOrganizarGerarBtn" disabled title="Organiza o envio dos selecionados e já gera a etiqueta dos que derem certo">📦 Organizar e gerar etiquetas</button>
+        </div>
+        <div class="sh-nf-row" id="shOrganizedRow">
+          <span class="sh-nf-count">Envio organizado: <b id="shOrganizedCount">–</b></span>
+        </div>
+        <div class="etiq-chips" id="shOrganizeResults"></div>
+        <span class="decl-status etiq-card-status" id="shEtiqInfo">A Shopee só gera a etiqueta depois que o envio é organizado (pela Central do Vendedor ou pelo botão acima).</span>
         <div class="etiq-chips" id="shEtiqResults"></div>
         <details class="etiq-more" id="shEtiqPick">
           <summary>Mais opções</summary>
@@ -3289,19 +3301,33 @@ document.addEventListener('DOMContentLoaded', () => {
     return out;
   }
 
-  // ── NF pendente da Shopee (briefing-shopee-organizar-envio) ──
+  // ── NF pendente / organizar envio da Shopee (briefing-shopee-organizar-envio) ──
   // O link copiado pelo usuário tinha um current_time fixo (congela a lista);
   // gera um novo a cada clique. Pedido com NF pendente não entra na etiqueta
-  // nem (no futuro) em "organizar envio".
+  // nem em "organizar envio".
   const SHOPEE_NF_PENDENTE_URL='https://seller.shopee.com.br/portal/sale/mass/ship?mass_shipment_tab=100&filter.shipping_method=90006&filter.order_item_filter_type=item0&filter.sort.sort_type=0&filter.sort.ascending=false&filter.shipping_urgency_filter.shipping_urgency=1';
   function shopeeEmitirNfUrl(){ return SHOPEE_NF_PENDENTE_URL+'&filter.shipping_urgency_filter.current_time='+Math.floor(Date.now()/1000); }
-  let shNfPendingIds=new Set(), shNfChecking=false, shNfCheckStarted=false;
+  const SH_ORGANIZED_STATUSES=new Set(['PROCESSED','SHIPPED','COMPLETED','TO_RETURN','TO_CONFIRM_RECEIVE']);
+  const SH_READY_STATUSES=new Set(['READY_TO_SHIP','RETRY_SHIP']);
+  let shStatusById={}, shNfChecking=false, shNfCheckStarted=false, shOrganizando=false;
+  // 'pending' (NF pendente — não pode selecionar), 'ready' (pode organizar envio),
+  // 'organized' (já organizado — só falta gerar etiqueta), 'other' (status que o
+  // painel ainda não sabe tratar — fica de fora dos 3 passos, não trava nada).
+  function shNfClassify(sn){
+    const s=shStatusById[sn];
+    if(!s)return'other';
+    if(s.invoicePending)return'pending';
+    if(SH_READY_STATUSES.has(s.status))return'ready';
+    if(SH_ORGANIZED_STATUSES.has(s.status))return'organized';
+    return'other';
+  }
   async function shNfCheckPendentes(){
     const orders=shEtiqOrders();
-    const countEl=document.getElementById('shNfPendCount'),btn=document.getElementById('shNfAtualizarBtn');
-    if(!orders.length){shNfPendingIds=new Set();countEl.textContent='0';shEtiqRefreshList();return;}
+    const pendEl=document.getElementById('shNfPendCount'),readyEl=document.getElementById('shReadyCount'),orgEl=document.getElementById('shOrganizedCount');
+    const btn=document.getElementById('shNfAtualizarBtn');
+    if(!orders.length){shStatusById={};pendEl.textContent='0';readyEl.textContent='0';orgEl.textContent='0';shEtiqRefreshList();return;}
     if(shNfChecking)return;
-    shNfChecking=true; if(btn)btn.disabled=true; countEl.textContent='…';
+    shNfChecking=true; if(btn)btn.disabled=true; pendEl.textContent='…';readyEl.textContent='…';orgEl.textContent='…';
     try{
       const results=[];
       for(let i=0;i<orders.length;i+=50){
@@ -3312,11 +3338,15 @@ document.addEventListener('DOMContentLoaded', () => {
         if(!res.ok||!data||!data.success)throw new Error((data&&data.message)||('Falha do servidor ('+res.status+')'));
         results.push(...(data.results||[]));
       }
-      shNfPendingIds=new Set(results.filter(r=>r.invoicePending).map(r=>r.orderSn));
-      countEl.textContent=String(shNfPendingIds.size);
+      shStatusById={};
+      results.forEach(r=>{shStatusById[r.orderSn]={status:r.status,invoicePending:r.invoicePending};});
+      const cls=orders.map(shNfClassify);
+      pendEl.textContent=String(cls.filter(c=>c==='pending').length);
+      readyEl.textContent=String(cls.filter(c=>c==='ready').length);
+      orgEl.textContent=String(cls.filter(c=>c==='organized').length);
     }catch(err){
-      countEl.textContent='?';
-      toast('⚠ NF pendente (Shopee): '+(err.message||err));
+      pendEl.textContent='?';readyEl.textContent='?';orgEl.textContent='?';
+      toast('⚠ Status Shopee: '+(err.message||err));
       if(err.login)apiOpenLogin();
     }finally{
       shNfChecking=false; if(btn)btn.disabled=false;
@@ -3326,6 +3356,47 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('shNfEmitirLink').addEventListener('click',e=>{e.preventDefault();window.open(shopeeEmitirNfUrl(),'_blank','noopener');});
   document.getElementById('shNfAtualizarBtn').addEventListener('click',()=>shNfCheckPendentes());
 
+  async function shOrganizarFetch(orderSns){
+    const res=await fetch(API_PROXY+'/orders/shopee/ship',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({orderSns})});
+    if(res.status===401||res.status===403){const e=new Error('Entre no Integrador (admin) e tente de novo.');e.login=true;throw e;}
+    let data=null;try{data=await res.json();}catch(_){}
+    if(!res.ok||!data||!data.success)throw new Error((data&&data.message)||('Falha do servidor ('+res.status+')'));
+    return data.results||[];
+  }
+  async function shOrganizarEnvio(autoGerar){
+    if(shOrganizando)return;
+    const readySns=shEtiqSelected().filter(sn=>shNfClassify(sn)==='ready');
+    if(!readySns.length)return;
+    const msg='Organizar o envio de '+readySns.length+' pedido(s) pelos Correios?\n\n'+readySns.join(', ')+'\n\nIsso chama a Shopee de verdade e não dá para desfazer pelo painel.';
+    if(!confirm(msg))return;
+    shOrganizando=true;shEtiqUpdateSel();
+    const box=document.getElementById('shOrganizeResults');box.innerHTML='';
+    let okSns=[];
+    try{
+      const results=[];
+      for(let i=0;i<readySns.length;i+=50){
+        results.push(...await shOrganizarFetch(readySns.slice(i,i+50)));
+      }
+      box.innerHTML=results.map(r=>{
+        const cls=r.ok?'ready':'err';
+        const label=r.ok?(r.alreadyOrganized?'já organizado':'organizado'+(r.trackingNumber?' · '+r.trackingNumber:'')):(r.error||'erro');
+        return '<span class="etiq-chip '+cls+'" title="'+esc(label)+'">'+esc(r.orderSn)+' '+(r.ok?'✓':'✗')+' '+esc(label)+'</span>';
+      }).join('');
+      okSns=results.filter(r=>r.ok).map(r=>r.orderSn);
+      const okN=okSns.length,errN=results.length-okN;
+      toast((okN?'✓ '+okN+' pedido(s) organizado(s)':'')+(errN?(okN?' · ':'⚠ ')+errN+' com problema':''));
+    }catch(err){
+      toast('⚠ '+(err.message||err));
+      if(err.login)apiOpenLogin();
+    }finally{
+      shOrganizando=false;
+      await shNfCheckPendentes();
+    }
+    if(autoGerar&&okSns.length)await shEtiqGerar(okSns);
+  }
+  document.getElementById('shOrganizarBtn').addEventListener('click',()=>shOrganizarEnvio(false));
+  document.getElementById('shOrganizarGerarBtn').addEventListener('click',()=>shOrganizarEnvio(true));
+
   function shEtiqStatus(msg,type){const el=document.getElementById('shEtiqInfo');if(!el)return;el.textContent=msg;el.className='decl-status'+(type?' '+type:'');}
   function shEtiqSelected(){return [...document.querySelectorAll('#shEtiqList .sh-etiq-chk:checked:not(:disabled)')].map(c=>c.value);}
   function shEtiqUpdateSel(){
@@ -3333,6 +3404,10 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('shEtiqSelCount').textContent=sel.length;
     document.getElementById('shEtiqAll').checked=all>0&&sel.length===all;
     document.getElementById('shEtiqGerarBtn').disabled=sel.length===0||!!shEtiqGerar.busy;
+    const readySelN=sel.filter(sn=>shNfClassify(sn)==='ready').length;
+    const organizarBtn=document.getElementById('shOrganizarBtn'),organizarGerarBtn=document.getElementById('shOrganizarGerarBtn');
+    if(organizarBtn)organizarBtn.disabled=readySelN===0||shOrganizando;
+    if(organizarGerarBtn)organizarGerarBtn.disabled=readySelN===0||shOrganizando;
   }
   var shEtiqLastOkSns=[];
   var shEtiqStatusById={}; // sn -> {status,note,href}, do último "Gerar" — refeito a cada refresh sem perder pronta/impressa
@@ -3348,7 +3423,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const orders=shEtiqOrders();
     document.getElementById('shEtiqCount').textContent=orders.length;
     list.innerHTML=orders.map(sn=>{
-      const pend=shNfPendingIds.has(sn);
+      const pend=shNfClassify(sn)==='pending';
       const checked=!pend&&!shEtiqUnchecked.has(sn);
       return '<label'+(pend?' class="sh-etiq-pendente" title="NF pendente — emita a NF antes de gerar a etiqueta"':'')+'><input type="checkbox" class="sh-etiq-chk" value="'+esc(sn)+'"'+(checked?' checked':'')+(pend?' disabled':'')+'> '+esc(sn)+(pend?' <span class="sh-etiq-pend-tag">NF pendente</span>':'')+'</label>';
     }).join('')||'<span style="opacity:.7">Nenhum pedido Shopee carregado na aba Pedidos.</span>';
@@ -3372,8 +3447,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if(!res.ok||!data||!data.success)throw new Error((data&&data.error)||('Falha do servidor ('+res.status+')'));
     return data.results||[];
   }
-  async function shEtiqGerar(){
-    const sel=shEtiqSelected();if(!sel.length||shEtiqGerar.busy)return;
+  async function shEtiqGerar(snsOverride){
+    const sel=snsOverride||shEtiqSelected();if(!sel.length||shEtiqGerar.busy)return;
     shEtiqGerar.busy=true;
     const btn=document.getElementById('shEtiqGerarBtn'),prn=document.getElementById('shEtiqImprimirBtn'),box=document.getElementById('shEtiqResults');
     btn.disabled=true;prn.style.display='none';box.innerHTML='';shEtiqImages=[];
